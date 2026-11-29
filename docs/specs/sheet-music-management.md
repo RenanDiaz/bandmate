@@ -1,6 +1,6 @@
 # Spec: Sheet music management
 
-> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phase 2 in progress (PR 2.1 implemented) · **Created:** 2026-11-28 · **Owner:** Renán Díaz
+> **Status:** implemented (Phases 1–2, PRs 1.1–2.2), manual validation pending · **Created:** 2026-11-28 · **Owner:** Renán Díaz
 > **Origin:** "Me gustaría poder gestionar más fácilmente los PDFs de las
 > canciones … para las canciones de una banda".
 > **Scope:** see which songs have sheet music (and which lack your
@@ -132,12 +132,18 @@
   review table with file → song, instrument and name per row, matched /
   ambiguous / unmatched marked, and each row skippable.
 - **AC13** Unmatched rows are skipped unless the user picks a song; a file
-  whose song already has a PDF with the same name and size is marked
-  "Already uploaded" and skipped by default.
+  whose song already has a PDF with the same name (accents and case
+  ignored) is marked "Already uploaded" and skipped by default. Sizes aren't
+  compared: `song_sheet_music` stores none, and listing every song's
+  storage folder would cost one request per song.
 - **AC14** Confirming uploads the rows one at a time with progress; failures
   are listed with Retry, successes stay; the library badges update at the
   end.
-- **AC15** Leaving `/songs` (or closing the tab) during an import asks first.
+- **AC15** Closing or reloading the tab during an import asks first
+  (`beforeunload`), and the modal can't be dismissed while uploading
+  (static backdrop, no Escape). The app uses `BrowserRouter`, not a data
+  router, so in-app navigation can't be blocked with `useBlocker`; the
+  modal's backdrop covers the header while it is open.
 - **AC16** All new strings in `en.json` and `es.json`.
 
 ## 4. Design
@@ -196,14 +202,20 @@
 - **Import:** `ImportSheetMusicModal` (`src/components/sheet-music/`), from
   a button next to "Import songs" in `/songs`. Steps: pick (input
   `multiple`, drop zone, folder input with `webkitdirectory` when
-  supported; non-PDF and > 50 MB files are listed as rejected) → review
-  table (song select searchable over the band's songs, instrument select,
-  name, skip checkbox, status chip; filter "Needs attention") → progress →
-  summary. Up to 200 files per import. The presentational parts
-  (`ImportSheetMusicBodies`) stay portal- and service-free for static
-  render tests.
-- **Leave guard:** `beforeunload` and an in-app `ConfirmModal` while files
-  are uploading.
+  supported; non-PDF and > 50 MB files are listed as rejected, hidden
+  files like `.DS_Store` ignored) → review rows (song select over the
+  band's songs, sorted by title, with the browser's type-ahead; name;
+  instrument; include checkbox; status chip; "Show only the N to check") →
+  progress → summary (uploaded / failed / skipped, "Retry the N failed").
+  Up to 200 files per import. Matching is `src/utils/sheetMusicMatch.ts`,
+  the rows `src/utils/sheetMusicImport.ts` (`buildImportRows`, `withSong`,
+  `withName`, `needsAttention`, `rowsToUpload`), both pure. Suggested
+  names also skip the song's artist before the title
+  (`suggestSheetMusicName(file, title, artist)`). The duplicate check uses
+  the PDF names `getSheetMusicSummary` now returns. The presentational
+  parts (`ImportSheetMusicBodies`) stay portal- and service-free for
+  static render tests.
+- **Leave guard:** see AC15.
 
 ## 5. Phases and PRs
 

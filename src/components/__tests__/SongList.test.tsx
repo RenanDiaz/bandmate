@@ -73,7 +73,7 @@ describe("SongList card details", () => {
 
 describe("SongList sheet music badge (sheet music spec AC1)", () => {
   it("shows the PDF count when the song has sheet music", () => {
-    const summary = new Map([["s1", { count: 3, instruments: new Set(["bass"]) }]]);
+    const summary = new Map([["s1", { count: 3, instruments: new Set(["bass"]), names: [] }]]);
     renderApp(
       <SongList songs={[song]} onEdit={vi.fn()} onDelete={vi.fn()} onPerform={vi.fn()} canEdit={false} sheetMusicSummary={summary} />,
       { ctx: bandContext() }

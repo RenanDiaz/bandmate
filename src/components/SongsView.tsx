@@ -15,6 +15,7 @@ import { NewSongForm } from "./NewSongForm";
 import { SongList } from "./SongList";
 import { EditSongModal } from "./EditSongModal";
 import { ImportSongsModal } from "./ImportSongsModal";
+import { ImportSheetMusicModal } from "./sheet-music/ImportSheetMusicModal";
 import { NewRequestModal } from "./NewRequestModal";
 import { SongSearchFilter } from "./SongSearchFilter";
 import {
@@ -51,6 +52,7 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isSheetMusicImportOpen, setIsSheetMusicImportOpen] = useState(false);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestSong, setRequestSong] = useState<Song | null>(null);
   const [requestType, setRequestType] = useState<RequestType | null>(null);
@@ -258,6 +260,12 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
                   {t("songs.importCsv")}
                 </ActionButton>
               )}
+              {canEdit && songs.length > 0 && (
+                <ActionButton onClick={() => setIsSheetMusicImportOpen(true)}>
+                  <i className="bi bi-file-earmark-music"></i>
+                  {t("sheetMusic.import.open")}
+                </ActionButton>
+              )}
               {songs.length > 0 && (
                 <ActionButton onClick={() => navigate("/songs/print")}>
                   <i className="bi bi-printer"></i>
@@ -346,6 +354,17 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
             onClose={() => setIsImportModalOpen(false)}
             onImportComplete={loadSongs}
             bandId={selectedBand.id}
+          />
+        )}
+
+        {canEdit && (
+          <ImportSheetMusicModal
+            isOpen={isSheetMusicImportOpen}
+            onClose={() => setIsSheetMusicImportOpen(false)}
+            bandId={selectedBand.id}
+            songs={songs}
+            summary={sheetMusicSummary}
+            onImported={loadSheetMusicSummary}
           />
         )}
 

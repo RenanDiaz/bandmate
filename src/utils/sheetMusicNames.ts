@@ -107,9 +107,11 @@ export function isInstrumentWord(word: string): boolean {
  * A display name from a file name: no extension, `_` as spaces, and, when the
  * file starts with the song's title (accents and case ignored), that title and
  * the separator after it removed — "De_musica_ligera - bajo.pdf" for "De
- * música ligera" → "Bajo". Falls back to the cleaned file name.
+ * música ligera" → "Bajo". With the artist, its words are skipped before the
+ * title too ("SODA_Persiana_Americana_GTR" → "GTR"). Falls back to the cleaned
+ * file name.
  */
-export function suggestSheetMusicName(fileName: string, songTitle?: string): string {
+export function suggestSheetMusicName(fileName: string, songTitle?: string, songArtist?: string | null): string {
   const base = fileName
     .replace(/\.pdf$/i, "")
     .replace(/_+/g, " ")
@@ -119,6 +121,7 @@ export function suggestSheetMusicName(fileName: string, songTitle?: string): str
 
   const titleWords = normalizeForMatch(songTitle).split(" ").filter(Boolean);
   if (titleWords.length === 0) return base;
+  const artistWords = new Set(normalizeForMatch(songArtist ?? "").split(" ").filter(Boolean));
 
   // Walk the base word by word, matching the title's normalized words.
   const parts = base.split(/([^\p{L}\p{N}]+)/u); // words and separators, alternating
@@ -130,7 +133,14 @@ export function suggestSheetMusicName(fileName: string, songTitle?: string): str
       index += 1;
       continue;
     }
-    if (word !== titleWords[matched]) return base;
+    if (word !== titleWords[matched]) {
+      // Artist words before the title are skipped
+      if (matched === 0 && artistWords.has(word)) {
+        index += 1;
+        continue;
+      }
+      return base;
+    }
     matched += 1;
     index += 1;
   }

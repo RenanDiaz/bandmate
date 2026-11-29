@@ -1228,6 +1228,39 @@
       "uploading": "Subiendo",
       "done": "Subido",
       "failed": "No se pudo subir"
+    },
+    "import": {
+      "open": "Importar partituras",
+      "title": "Importar partituras",
+      "intro": "Agrega muchos PDFs a la vez. Cada archivo se empareja con una canción por su título; revisas los emparejamientos antes de que se suba nada.",
+      "dropHere": "Suelta aquí los PDFs",
+      "pickFiles": "Elegir PDFs",
+      "pickFolder": "Elegir una carpeta",
+      "limits": "Solo PDF, hasta 50 MB cada uno y {{max}} archivos por importación",
+      "truncated": "Quedaron fuera {{count}} archivos más: una importación admite hasta {{max}}.",
+      "reviewCounts": "{{files}} archivos · {{ready}} listos para subir",
+      "needsAttention_one": "Mostrar solo el {{count}} por revisar",
+      "needsAttention_other": "Mostrar solo los {{count}} por revisar",
+      "includeFile": "Subir {{name}}",
+      "song": "Canción",
+      "pickSong": "Elige una canción…",
+      "chip": {
+        "matched": "Emparejado",
+        "ambiguous": "Revisa la canción",
+        "unmatched": "Sin coincidencia",
+        "duplicate": "Ya subido",
+        "uploading": "Subiendo",
+        "done": "Subido",
+        "failed": "Falló"
+      },
+      "summaryUploaded_one": "{{count}} PDF subido",
+      "summaryUploaded_other": "{{count}} PDFs subidos",
+      "summaryFailed_one": "{{count}} no se pudo subir",
+      "summaryFailed_other": "{{count}} no se pudieron subir",
+      "summarySkipped_one": "{{count}} omitido",
+      "summarySkipped_other": "{{count}} omitidos",
+      "reviewFailed_one": "Reintentar el que falló",
+      "reviewFailed_other": "Reintentar los {{count}} que fallaron"
     }
   },
   "performance": {
