@@ -733,7 +733,32 @@
     },
     "duplicate": "Duplicate",
     "copyName": "{{name}} (copy)",
-    "duplicateError": "Could not duplicate the setlist"
+    "duplicateError": "Could not duplicate the setlist",
+    "medley": {
+      "medley": "Medley",
+      "named": "Medley: {{label}}",
+      "unnamedSuffix": "(medley)",
+      "joinWithNext": "Join with next song",
+      "leaveMedley": "Leave medley",
+      "moveUpInMedley": "Move up in medley",
+      "moveDownInMedley": "Move down in medley",
+      "addAsMedley": "Add as medley",
+      "rename": "Rename medley",
+      "ungroup": "Ungroup",
+      "removeMedley": "Remove medley",
+      "removeMedleyTitle": "Remove this medley?",
+      "removeMedleyConfirm": "Its {{count}} songs will be removed from the setlist. The songs stay in your library.",
+      "nameLabel": "Medley name",
+      "namePlaceholder": "Name (optional)",
+      "menuLabel": "More actions for medley {{name}}",
+      "dragLabel": "Drag medley {{name}}",
+      "memberCount_one": "{{count}} song",
+      "memberCount_other": "{{count}} songs",
+      "badge": "Medley · {{label}} · {{position}}/{{size}}",
+      "badgeUnnamed": "Medley · {{position}}/{{size}}",
+      "upNextMember": "medley {{position}}/{{size}}",
+      "dissolved": "The medley was ungrouped: a medley needs two songs"
+    }
   },
   "shows": {
     "title": "Shows",

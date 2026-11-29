@@ -43,7 +43,7 @@ export interface SongPickerProps {
   onViewChange?: (view: PickerView) => void;
   /** Single "+". */
   onAdd: (song: Song) => void;
-  /** "Add N", in selection order. `asMedley` stays false until setlist-medleys ships. */
+  /** "Add N" or, with two or more selected, "Add as medley" (`asMedley`), in selection order. */
   onAddSelected: (songs: Song[], options: { asMedley: boolean }) => void;
   onEditSong?: (song: Song) => void;
   /** Wide: a panel beside the setlist. Narrow: a full-screen sheet. */
@@ -193,10 +193,10 @@ export const SongPicker: FC<SongPickerProps> = ({
     setAnchorId(songId);
   };
 
-  const addSelected = () => {
+  const addSelected = (asMedley = false) => {
     const chosen = selection.map((id) => songsById.get(id)).filter((song): song is Song => !!song);
     if (chosen.length === 0) return;
-    onAddSelected(chosen, { asMedley: false });
+    onAddSelected(chosen, { asMedley: asMedley && chosen.length >= 2 });
     setSelectedIds([]);
     setAnchorId(null);
   };
@@ -405,11 +405,17 @@ export const SongPicker: FC<SongPickerProps> = ({
           <FooterButton type="button" $touch={touch} onClick={() => setSelectedIds([])} disabled={selection.length === 0}>
             {t("setlists.picker.clearSelection")}
           </FooterButton>
+          {selection.length >= 2 && (
+            <FooterButton type="button" $touch={touch} onClick={() => addSelected(true)}>
+              <i className="bi bi-collection-play" aria-hidden="true"></i>
+              {t("setlists.medley.addAsMedley")}
+            </FooterButton>
+          )}
           <FooterButton
             type="button"
             $touch={touch}
             $primary
-            onClick={addSelected}
+            onClick={() => addSelected()}
             disabled={selection.length === 0}
           >
             <i className="bi bi-plus-lg" aria-hidden="true"></i>
@@ -915,6 +921,7 @@ const RowButton = styled.button<{ $touch: boolean; $add?: boolean; $star?: boole
 
 const PickerFooter = styled.div`
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: ${theme.space[3]};
   padding: ${theme.space[3]} ${theme.space[5]};

@@ -43,7 +43,7 @@ docs/
 
 ## Setlist creation (2026-09-27)
 - [specs/setlist-builder.md](specs/setlist-builder.md) — setlist builder: song picker with play history, filters and multi-select, touch reordering, target duration, templates, copy, candidates (three phases, four PRs, no AI; Phases 1–3 implemented and validated; §11 records the AI follow-up)
-- [specs/setlist-medleys.md](specs/setlist-medleys.md) — medleys: consecutive songs grouped into one named entry, rendering-only change (one phase, one PR; fragments are v2)
+- [specs/setlist-medleys.md](specs/setlist-medleys.md) — implemented, manual validation pending: medleys, consecutive songs grouped into one named entry, rendering-only change (one phase, one PR; fragments are v2)
 
 ## Header and personal agenda (2026-09-27)
 - [specs/app-header.md](specs/app-header.md) — lighter app header: About out of the nav (footer + user menu), one link list, desktop from `lg`, compact user button (one phase, one PR; implemented and validated)

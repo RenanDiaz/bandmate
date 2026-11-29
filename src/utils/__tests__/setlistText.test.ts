@@ -258,6 +258,86 @@ describe("formatSetlistText content", () => {
   });
 });
 
+describe("formatSetlistText medleys", () => {
+  const medleySong = (song_id: string, position: number, medley: { id: string; label?: string }, notes?: string): SetlistItem => ({
+    type: "song",
+    song_id,
+    position,
+    notes,
+    medley,
+  });
+  /** Karma → Al Vacío as "Pair"; Skirlaz → A Las 10 unnamed, with a member note. */
+  const MEDLEY_ITEMS: SetlistItem[] = [
+    { type: "section", id: "sec1", label: "Set 1", position: 0 },
+    songItem("s1", 1),
+    medleySong("s2", 2, { id: "m1", label: "Pair" }),
+    medleySong("s3", 3, { id: "m1", label: "Pair" }),
+    { type: "break", id: "brk1", label: "Break", duration: 10, position: 4 },
+    medleySong("s4", 5, { id: "m2" }),
+    medleySong("s5", 6, { id: "m2" }, "Count-in by drums"),
+    songItem("s6", 7),
+  ];
+
+  it("stage numbers each medley once and lists its members with →", () => {
+    expect(format({ layout: "stage", notes: true }, { items: MEDLEY_ITEMS })).toMatchInlineSnapshot(`
+      "STRATO
+
+      SET 1
+       1  La Furia
+       2  Medley: Pair
+          Karma → Al Vacío
+      — Break · 10 min —
+       3  Skirlaz → A Las 10 (medley)
+          A Las 10: Count-in by drums
+       4  Mujer De Hielo
+      "
+    `);
+  });
+
+  it("technical prints the medley line with the summed duration and start, then member rows", () => {
+    expect(format({ layout: "technical" }, { items: MEDLEY_ITEMS })).toMatchInlineSnapshot(`
+      "Strato — Still Louder
+      6 songs · 25:30 of music · 35:30 total
+
+      #  Song            Key  BPM  Dur.  Start
+      Set 1 · 35:30
+      1  La Furia        Dm   195  3:33   0:00
+      2  Medley: Pair              8:36   3:33
+           Karma         Em     —  4:30
+           Al Vacío      Bm   220  4:06
+         Break · 10 min                  12:09
+      3  Medley                    9:17  22:09
+           Skirlaz       Cm   163  4:06
+           A Las 10      Cm   190  5:11
+           ↳ Count-in by drums
+      4  Mujer De Hielo  Gm     —  4:04  31:26
+      "
+    `);
+  });
+
+  it("message prints one line per medley", () => {
+    expect(format({ layout: "message" }, { items: MEDLEY_ITEMS })).toMatchInlineSnapshot(`
+      "*Strato* — Still Louder
+      6 songs · 25:30 of music · 35:30 total
+
+      *Set 1*
+      1. La Furia (Dm · 195)
+      2. *Medley: Pair* — Karma → Al Vacío
+      — Break · 10 min —
+      3. Skirlaz → A Las 10 (medley)
+         _A Las 10: Count-in by drums_
+      4. Mujer De Hielo (Gm)
+      "
+    `);
+  });
+
+  it("keeps the medley line with specialItems off and counts songs, not lines", () => {
+    const text = format({ layout: "technical", specialItems: false }, { items: MEDLEY_ITEMS });
+    expect(text).toContain("Medley: Pair");
+    expect(text).toContain("6 songs");
+  });
+});
+
 describe("setlistTextDurations", () => {
   it("adds break minutes to the total only", () => {
     expect(setlistTextDurations(ITEMS, new Map(SONGS.map((s) => [s.id, s])))).toEqual({

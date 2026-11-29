@@ -59,7 +59,7 @@ src/
 ├── services/          # Supabase + external API data access layer
 ├── styles/            # CSS design tokens
 ├── test/              # Vitest setup and fixtures (tests live next to code in __tests__/)
-├── utils/             # Pure helpers (songFilters, songSignals, setlistInsert, setlistMove, deepEqual, performItems, setlistText, upcomingEvents, bandColors, bandSwitch, pdfPages, sheetSwipe, memberNames, pageTimings, sheetMusicNames, sheetMusicMatch, sheetMusicImport, songMatch, songCopy)
+├── utils/             # Pure helpers (songFilters, songSignals, setlistInsert, setlistMove, setlistGroups, deepEqual, performItems, setlistText, upcomingEvents, bandColors, bandSwitch, pdfPages, sheetSwipe, memberNames, pageTimings, sheetMusicNames, sheetMusicMatch, sheetMusicImport, songMatch, songCopy)
 ├── theme.ts           # Styled Components theme
 ├── entry-server.tsx   # Build-time SSR entry for the landing page
 ├── App.tsx            # Root component: providers, theme attribute, invite redirect, <AppNavbar />, footer
@@ -690,6 +690,30 @@ focused row, never while typing in its notes. Picker rows take only the mouse
 sensor's `onMouseDown`: the keyboard sensor's `onKeyDown` would turn Enter on
 "+" into a drag.
 
+**Medleys** ([docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md)):
+a medley is consecutive song items sharing `medley.id` (optional `label` on
+every member), not a new item type, so counting, navigation, sync, saved
+position, `?song=`, backing tracks, reports and offline files see plain songs.
+`normalizeMedleys` (`setlistsService.ts`, run by `normalizeSetlistItems` on
+every read and by `createSetlist` / `updateSetlist`) keeps a medley's first
+contiguous run, dissolves one-member medleys and copies the first member's
+label; it never moves an item and returns the same array when nothing
+changed. Rendering and edits go through `src/utils/setlistGroups.ts` (pure):
+`groupSetlistItems` for display, `joinWithNext` / `leaveMedley` /
+`appendMedley` / `renameMedley` / `ungroupMedley` / `removeMedley`, and
+group moves (`moveGroup` for drags, `moveGroupTo` for the row menu,
+`moveWithinMedley`). **Every reorder surface (editor, detail reorder,
+performance reorder) sorts groups, not items**: the sortable ids are
+`groupSortableId` (`medley:<id>` for a block), a picker drop resolves its
+index with `indexOfSortableId`, and the row menu's bounds are the group index
+and count. Never go back to `arrayMove` / `moveItem` on the flat list there:
+a song would land inside a medley. Members have no drag handle (one drag
+level); in the editor they move by ⋮ ("Move up / down in medley"). The
+detail, offline detail, print and text export number a medley once (members
+read 4.1, 4.2 in the detail); performance mode shows `Medley · label · 2/3`
+in the top bar (every content view) and names the next member in "Up next".
+Optimize order passes its rebuilt list through `regroupMedleys`.
+
 ### Real-time Features
 
 **Performance Sync** (`usePerformanceSync` hook): Enables synchronized setlist navigation during performances.
@@ -894,7 +918,7 @@ All tables use Supabase RLS policies unless noted. Key tables:
 | `songs` | Songs with `band_id` FK, lyrics/chords stored as text, metadata, timing data, transposition, popularity; `updated_at` set by trigger (offline update check). `country` = ISO 3166-1 alpha-2 (`MX`), `language` = ISO 639-1 (`es`), both free text with no CHECK: legacy values stay and show verbatim; names come from `src/lib/isoCodes.ts` (`displayName`, `normalizeToCode`, `IsoCodeOptions` in the forms), never stored |
 | `song_sheet_music` | PDF sheet music attached to songs (files in Storage); `position` is the band's default order |
 | `user_sheet_music_preferences` | Which PDF each user opens first per song, PK `(user_id, song_id)`; RLS restricts rows to `auth.uid()` |
-| `setlists` | Setlists with JSONB `songs` array of items: songs `{type:'song', song_id, position, notes?}` and special items `{type:'break'|'section'|'note', id, label, position, duration?}`; `id` is a client-generated stable key assigned on read (`normalizeSetlistItem`) and used for React keys / drag-and-drop. Draft flag. `target_minutes` (nullable, > 0): shared target length (songs + breaks), set in the editor |
+| `setlists` | Setlists with JSONB `songs` array of items: songs `{type:'song', song_id, position, notes?}` and special items `{type:'break'|'section'|'note', id, label, position, duration?}`; a song item may carry `medley: { id, label? }` (consecutive members of one medley, see "Medleys"); `id` is a client-generated stable key assigned on read (`normalizeSetlistItem`) and used for React keys / drag-and-drop. Draft flag. `target_minutes` (nullable, > 0): shared target length (songs + breaks), set in the editor |
 | `shows` | Shows/gigs with venue, date, soundcheck, setlist reference |
 | `rehearsals` | Rehearsals with date/location |
 | `requests`, `request_comments`, `request_votes` | Band proposals (new song, setlist proposal, etc.) |
@@ -1108,7 +1132,7 @@ Index: [docs/README.md](docs/README.md).
 - [docs/specs/setlist-text-export.md](docs/specs/setlist-text-export.md) - Spec (implemented): setlist text export — pure formatter, three layouts, preview, copy/share (2 PRs)
 - [docs/specs/setlist-actions-layout.md](docs/specs/setlist-actions-layout.md) - Spec (implemented): setlist actions layout — detail header tiers (Perform · Edit · ⋯), sticky reorder toolbar, offline row, list cards without hover-reveal (2 PRs)
 - [docs/specs/setlist-builder.md](docs/specs/setlist-builder.md) - Spec (implemented and validated, Phases 1–3): setlist builder — song picker with play history, filters and multi-select, touch reordering, target duration, templates, copy, candidates (3 phases, 4 PRs, no AI; §11 documents the unscheduled AI follow-up)
-- [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) - Spec (draft): medleys — consecutive songs grouped into one named entry, rendering-only (1 phase, 1 PR; fragments are v2)
+- [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) - Spec (implemented, manual validation pending): medleys — consecutive songs grouped into one named entry, rendering-only (1 phase, 1 PR; fragments are v2)
 - [docs/specs/app-header.md](docs/specs/app-header.md) - Spec (implemented and validated): lighter app header — About out of the nav (footer + user menu), one link list for desktop and offcanvas, desktop layout from `lg`, compact user button (1 phase, 1 PR)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) - Spec (implemented, validated except AC6 as guest, AC8 and AC9): my upcoming events — shows and rehearsals of every band on the dashboard, one tap selects the band and opens the event or its setlist (1 phase, 4 PRs)
 - [docs/specs/show-clock.md](docs/specs/show-clock.md) - Spec (implemented, validated except AC4–AC6 and AC10, which need a real backing track): show clock in performance mode — started by the first song's backing track or by hand, Stop / Resume / Reset for soundchecks (1 phase, 1 PR)

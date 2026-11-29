@@ -9,6 +9,9 @@ import { useOfflineSnapshot, useOfflineSnapshotMeta } from "../../hooks/useOffli
 import type { OfflineSnapshot, OfflineSnapshotMeta } from "../../services/offlineSetlistService";
 import type { SetlistItem } from "../../services/setlistsService";
 import { getSetlistItemKey, isBreakItem, isSongItem } from "../../services/setlistsService";
+import type { Song } from "../../services/songsService";
+import { groupSetlistItems, medleyDuration, medleyMemberTitles } from "../../utils/setlistGroups";
+import { MedleyFrame } from "../setlist/MedleyFrame";
 import { BandAvatar } from "../BandAvatar";
 import { OfflineBadge, RemoveOfflineCopy } from "./OfflineDownloadAction";
 import { OfflineNotAvailable } from "./OfflineMessage";
@@ -58,6 +61,8 @@ const SnapshotDetail: FC<{ snapshot: OfflineSnapshot; meta: OfflineSnapshotMeta 
   const deleted = meta?.freshness === "deleted";
   const home = online ? "/setlists" : "/";
   let songNumber = 0;
+  const groups = groupSetlistItems(items);
+  const songsById = new Map<string, Song>(Object.entries(snapshot.songsById));
   return (
     <Page data-testid="offline-setlist-detail">
       {!online && (
@@ -99,13 +104,38 @@ const SnapshotDetail: FC<{ snapshot: OfflineSnapshot; meta: OfflineSnapshotMeta 
         )}
       </Actions>
       <Items>
-        {items.map((item) => {
-          if (isSongItem(item)) songNumber += 1;
+        {groups.map((group) => {
+          // A medley is numbered once; its members read 4.1, 4.2… (setlist-medleys §3.2).
+          if (group.kind === "medley") {
+            songNumber += 1;
+            const medleyNumber = songNumber;
+            return (
+              <MedleyFrame
+                key={`medley-${group.id}`}
+                number={medleyNumber}
+                name={group.label ?? medleyMemberTitles(group, songsById)}
+                named={group.label !== undefined}
+                memberCount={group.members.length}
+                durationSeconds={medleyDuration(group.members, songsById)}
+              >
+                {group.members.map((member, offset) => (
+                  <ItemRow
+                    key={getSetlistItemKey(member)}
+                    item={member}
+                    number={`${medleyNumber}.${offset + 1}`}
+                    snapshot={snapshot}
+                    storedSheetIds={storedSheetIds}
+                  />
+                ))}
+              </MedleyFrame>
+            );
+          }
+          if (isSongItem(group.item)) songNumber += 1;
           return (
             <ItemRow
-              key={getSetlistItemKey(item)}
-              item={item}
-              number={songNumber}
+              key={getSetlistItemKey(group.item)}
+              item={group.item}
+              number={String(songNumber)}
               snapshot={snapshot}
               storedSheetIds={storedSheetIds}
             />
@@ -118,7 +148,7 @@ const SnapshotDetail: FC<{ snapshot: OfflineSnapshot; meta: OfflineSnapshotMeta 
 
 const ItemRow: FC<{
   item: SetlistItem;
-  number: number;
+  number: string;
   snapshot: OfflineSnapshot;
   storedSheetIds: Set<string>;
 }> = ({ item, number, snapshot, storedSheetIds }) => {
@@ -228,7 +258,7 @@ const PerformFromHereLink = styled(Link)`
 `;
 
 const Number = styled.span`
-  width: 28px;
+  min-width: 28px;
   flex-shrink: 0;
   text-align: center;
   font-weight: ${theme.fontWeights.semibold};

@@ -734,7 +734,32 @@
     },
     "duplicate": "Duplicar",
     "copyName": "{{name}} (copia)",
-    "duplicateError": "No se pudo duplicar el setlist"
+    "duplicateError": "No se pudo duplicar el setlist",
+    "medley": {
+      "medley": "Medley",
+      "named": "Medley: {{label}}",
+      "unnamedSuffix": "(medley)",
+      "joinWithNext": "Unir con la siguiente",
+      "leaveMedley": "Separar del medley",
+      "moveUpInMedley": "Subir en el medley",
+      "moveDownInMedley": "Bajar en el medley",
+      "addAsMedley": "Agregar como medley",
+      "rename": "Renombrar medley",
+      "ungroup": "Desagrupar",
+      "removeMedley": "Quitar medley",
+      "removeMedleyTitle": "¿Quitar este medley?",
+      "removeMedleyConfirm": "Sus {{count}} canciones se quitarán del setlist. Las canciones siguen en tu biblioteca.",
+      "nameLabel": "Nombre del medley",
+      "namePlaceholder": "Nombre (opcional)",
+      "menuLabel": "Más acciones del medley {{name}}",
+      "dragLabel": "Arrastrar el medley {{name}}",
+      "memberCount_one": "{{count}} canción",
+      "memberCount_other": "{{count}} canciones",
+      "badge": "Medley · {{label}} · {{position}}/{{size}}",
+      "badgeUnnamed": "Medley · {{position}}/{{size}}",
+      "upNextMember": "medley {{position}}/{{size}}",
+      "dissolved": "El medley se desagrupó: un medley necesita dos canciones"
+    }
   },
   "shows": {
     "title": "Shows",

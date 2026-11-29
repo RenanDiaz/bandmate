@@ -157,8 +157,32 @@ export function parseStoredExportOptions(raw: string | null): SetlistTextOptions
 // Rows
 // ============================================
 
+type SongRow = {
+  kind: "song";
+  /** null for a medley member: the medley carries the number (setlist-medleys §3.3). */
+  number: number | null;
+  song: Song;
+  notes?: string;
+  start: number | null;
+  member?: boolean;
+};
+
+type MedleyRow = {
+  kind: "medley";
+  number: number;
+  label?: string;
+  /** Member titles joined by " → ". */
+  titles: string;
+  /** Sum of the members' durations (missing → 0). */
+  seconds: number;
+  start: number | null;
+  /** Members with a note, for the layouts that print no member rows. */
+  memberNotes: { title: string; notes: string }[];
+};
+
 type Row =
-  | { kind: "song"; number: number; song: Song; notes?: string; start: number | null }
+  | SongRow
+  | MedleyRow
   | { kind: "section"; label: string; seconds: number }
   | { kind: "break"; label: string; minutes?: number; start: number | null }
   | { kind: "note"; label: string };
@@ -169,13 +193,42 @@ function buildRows(input: SetlistTextInput, options: SetlistTextOptions, t: Tran
   // Cumulative start; null once a song without a duration has been passed.
   let start: number | null = 0;
   let section: { label: string; seconds: number } | null = null;
+  let medleyId: string | null = null;
+  let medleyRow: MedleyRow | null = null;
 
   for (const item of input.items) {
+    const itemMedleyId = isSong(item) && item.medley?.id ? item.medley.id : null;
+    if (itemMedleyId !== medleyId) {
+      medleyId = itemMedleyId;
+      medleyRow = null;
+    }
     if (isSong(item)) {
       const song = input.songsById.get(item.song_id);
       if (!song) continue;
-      number += 1;
-      rows.push({ kind: "song", number, song, notes: item.notes?.trim() || undefined, start });
+      const notes = item.notes?.trim() || undefined;
+      if (itemMedleyId !== null) {
+        // One numbered line per medley, opened by its first member that still exists.
+        if (!medleyRow) {
+          number += 1;
+          medleyRow = {
+            kind: "medley",
+            number,
+            label: item.medley?.label?.trim() || undefined,
+            titles: "",
+            seconds: 0,
+            start,
+            memberNotes: [],
+          };
+          rows.push(medleyRow);
+        }
+        medleyRow.titles = medleyRow.titles ? `${medleyRow.titles} → ${song.title}` : song.title;
+        medleyRow.seconds += song.duration || 0;
+        if (notes) medleyRow.memberNotes.push({ title: song.title, notes });
+        rows.push({ kind: "song", number: null, song, notes, start: null, member: true });
+      } else {
+        number += 1;
+        rows.push({ kind: "song", number, song, notes, start });
+      }
       if (section) section.seconds += song.duration || 0;
       start = start !== null && song.duration ? start + song.duration : null;
     } else if (item.type === "break") {
@@ -276,7 +329,14 @@ function headerLines(
 // Layouts
 // ============================================
 
-function songDetails(row: Extract<Row, { kind: "song" }>, options: SetlistTextOptions, hoisted: boolean): string[] {
+/** "Medley: Beatles", or the member titles with the "(medley)" tag when unnamed. */
+function medleyName(row: MedleyRow, t: Translate): string {
+  return row.label
+    ? t("setlists.medley.named", { label: row.label })
+    : `${row.titles} ${t("setlists.medley.unnamedSuffix")}`;
+}
+
+function songDetails(row: SongRow, options: SetlistTextOptions, hoisted: boolean): string[] {
   const { song } = row;
   const details: string[] = [];
   if (options.artist && !hoisted && song.artist?.trim()) details.push(song.artist.trim());
@@ -287,8 +347,8 @@ function songDetails(row: Extract<Row, { kind: "song" }>, options: SetlistTextOp
 }
 
 function numberWidth(rows: Row[]): number {
-  const songs = rows.filter((row) => row.kind === "song").length;
-  return Math.max(2, String(songs).length);
+  const last = rows.reduce((max, row) => (row.kind === "song" || row.kind === "medley" ? Math.max(max, row.number ?? 0) : max), 0);
+  return Math.max(2, String(last).length);
 }
 
 /** Blank line before a section, except at the top of the body. */
@@ -301,7 +361,16 @@ function stageBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean, t
   const indent = " ".repeat(width + GAP.length);
   const lines: string[] = [];
   for (const row of rows) {
-    if (row.kind === "song") {
+    if (row.kind === "medley") {
+      // Stage prints the medley line and the "→" line, no member rows.
+      const duration = options.duration && row.seconds > 0 ? `(${formatClock(row.seconds)})` : null;
+      const number = String(row.number).padStart(width);
+      lines.push([number, medleyName(row, t), ...(duration ? [duration] : [])].join(GAP));
+      // A named medley lists its members on the next line; an unnamed one already did.
+      if (row.label) lines.push(`${indent}${row.titles}`);
+      if (options.notes) row.memberNotes.forEach((note) => lines.push(`${indent}${note.title}: ${note.notes}`));
+    } else if (row.kind === "song") {
+      if (row.member) continue;
       const details = songDetails(row, options, hoisted);
       lines.push([`${String(row.number).padStart(width)}`, row.song.title, ...details].join(GAP));
       if (options.notes && row.notes) lines.push(`${indent}${row.notes}`);
@@ -320,7 +389,18 @@ function stageBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean, t
 function messageBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean, t: Translate): string[] {
   const lines: string[] = [];
   for (const row of rows) {
+    if (row.kind === "medley") {
+      const duration = options.duration && row.seconds > 0 ? ` (${formatClock(row.seconds)})` : "";
+      lines.push(
+        row.label
+          ? `${row.number}. *${medleyName(row, t)}* — ${row.titles}${duration}`
+          : `${row.number}. ${medleyName(row, t)}${duration}`,
+      );
+      if (options.notes) row.memberNotes.forEach((note) => lines.push(`   _${note.title}: ${note.notes}_`));
+      continue;
+    }
     if (row.kind === "song") {
+      if (row.member) continue;
       const details = songDetails(row, options, hoisted);
       lines.push(`${row.number}. ${row.song.title}${details.length ? ` (${details.join(" · ")})` : ""}`);
       if (options.notes && row.notes) lines.push(`   _${row.notes}_`);
@@ -349,32 +429,62 @@ function padStart(text: string, width: number): string {
   return " ".repeat(Math.max(0, width - textWidth(text))) + text;
 }
 
+type TableRow = SongRow | MedleyRow;
+
 interface Column {
   header: string;
   align: "left" | "right";
-  cell: (row: Extract<Row, { kind: "song" }>) => string;
+  cell: (row: TableRow) => string;
 }
 
 function technicalBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean, t: Translate): string[] {
-  const songs = rows.filter((row): row is Extract<Row, { kind: "song" }> => row.kind === "song");
+  const songs = rows.filter((row): row is TableRow => row.kind === "song" || row.kind === "medley");
   const clockOrEmpty = (seconds: number | null | undefined) =>
     seconds === null || seconds === undefined ? EMPTY_CELL : formatClock(seconds);
+  // A medley line carries the number, name, summed duration and start; its
+  // members are indented rows with their own details and no start (§3.3).
+  const songCell = (row: TableRow, cell: (song: SongRow) => string) => (row.kind === "medley" ? "" : cell(row));
 
   const columns: Column[] = [
-    { header: t(`${TEXT}.colNumber`), align: "right", cell: (row) => String(row.number) },
-    { header: t(`${TEXT}.colSong`), align: "left", cell: (row) => row.song.title },
+    { header: t(`${TEXT}.colNumber`), align: "right", cell: (row) => (row.number === null ? "" : String(row.number)) },
+    {
+      header: t(`${TEXT}.colSong`),
+      align: "left",
+      cell: (row) =>
+        row.kind === "medley"
+          ? row.label
+            ? medleyName(row, t)
+            : t("setlists.medley.medley")
+          : row.member
+            ? `  ${row.song.title}`
+            : row.song.title,
+    },
   ];
   if (options.artist && !hoisted) {
-    columns.push({ header: t(`${TEXT}.colArtist`), align: "left", cell: (row) => row.song.artist?.trim() || EMPTY_CELL });
+    columns.push({ header: t(`${TEXT}.colArtist`), align: "left", cell: (row) => songCell(row, (song) => song.song.artist?.trim() || EMPTY_CELL) });
   }
-  if (options.key) columns.push({ header: t(`${TEXT}.colKey`), align: "left", cell: (row) => row.song.key || EMPTY_CELL });
+  if (options.key) columns.push({ header: t(`${TEXT}.colKey`), align: "left", cell: (row) => songCell(row, (song) => song.song.key || EMPTY_CELL) });
   if (options.tempo) {
-    columns.push({ header: t(`${TEXT}.colBpm`), align: "right", cell: (row) => (row.song.tempo ? String(row.song.tempo) : EMPTY_CELL) });
+    columns.push({
+      header: t(`${TEXT}.colBpm`),
+      align: "right",
+      cell: (row) => songCell(row, (song) => (song.song.tempo ? String(song.song.tempo) : EMPTY_CELL)),
+    });
   }
   if (options.duration) {
-    columns.push({ header: t(`${TEXT}.colDuration`), align: "right", cell: (row) => clockOrEmpty(row.song.duration || null) });
+    columns.push({
+      header: t(`${TEXT}.colDuration`),
+      align: "right",
+      cell: (row) => (row.kind === "medley" ? clockOrEmpty(row.seconds || null) : clockOrEmpty(row.song.duration || null)),
+    });
   }
-  if (options.startTime) columns.push({ header: t(`${TEXT}.colStart`), align: "right", cell: (row) => clockOrEmpty(row.start) });
+  if (options.startTime) {
+    columns.push({
+      header: t(`${TEXT}.colStart`),
+      align: "right",
+      cell: (row) => (row.kind === "song" && row.member ? "" : clockOrEmpty(row.start)),
+    });
+  }
 
   const breakStarts = rows.flatMap((row) => (row.kind === "break" ? [clockOrEmpty(row.start)] : []));
   const widths = columns.map((column, index) =>
@@ -399,9 +509,11 @@ function technicalBody(rows: Row[], options: SetlistTextOptions, hoisted: boolea
   const lines: string[] = [];
   if (songs.length > 0) lines.push(line(columns.map((column) => column.header)));
   for (const row of rows) {
-    if (row.kind === "song") {
+    if (row.kind === "medley") {
       lines.push(line(columns.map((column) => column.cell(row))));
-      if (options.notes && row.notes) lines.push(`${indent}↳ ${row.notes}`);
+    } else if (row.kind === "song") {
+      lines.push(line(columns.map((column) => column.cell(row))));
+      if (options.notes && row.notes) lines.push(`${indent}${row.member ? "  " : ""}↳ ${row.notes}`);
     } else if (row.kind === "section") {
       if (lines.length > 1) lines.push("");
       const subtotal = options.duration && row.seconds > 0 ? ` · ${formatClock(row.seconds)}` : "";
