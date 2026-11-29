@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getSongsForBands } from "../songsService";
+import { createSongs, getSongsForBands } from "../songsService";
+import { PermissionError } from "../permissionError";
 
 /** Fake Supabase: records every builder call and resolves with `state.rows`. */
 const state = vi.hoisted(() => ({
   calls: [] as Array<[string, ...unknown[]]>,
   rows: null as unknown[] | null,
   error: null as unknown,
+  user: { id: "me" } as { id: string } | null,
 }));
 
 vi.mock("../../lib/supabaseClient", () => {
@@ -15,7 +17,7 @@ vi.mock("../../lib/supabaseClient", () => {
       then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
         Promise.resolve({ data: state.rows, error: state.error }).then(resolve, reject),
     };
-    for (const method of ["select", "in"]) {
+    for (const method of ["select", "in", "insert"]) {
       builder[method] = (...args: unknown[]) => {
         state.calls.push([method, ...args]);
         return builder;
@@ -23,13 +25,15 @@ vi.mock("../../lib/supabaseClient", () => {
     }
     return builder;
   }
-  return { supabase: { from, auth: {} } };
+  const auth = { getUser: async () => ({ data: { user: state.user } }) };
+  return { supabase: { from, auth } };
 });
 
 beforeEach(() => {
   state.calls = [];
   state.rows = [];
   state.error = null;
+  state.user = { id: "me" };
 });
 
 describe("getSongsForBands", () => {
@@ -56,5 +60,46 @@ describe("getSongsForBands", () => {
   it("throws the Supabase error", async () => {
     state.error = { message: "boom" };
     await expect(getSongsForBands([2])).rejects.toEqual({ message: "boom" });
+  });
+});
+
+describe("createSongs", () => {
+  it("no songs: resolves [] without calling Supabase", async () => {
+    await expect(createSongs([])).resolves.toEqual([]);
+    expect(state.calls).toEqual([]);
+  });
+
+  it("one insert with the current user as author", async () => {
+    state.rows = [{ id: "n1" }, { id: "n2" }];
+    await expect(
+      createSongs([
+        { band_id: 7, title: "A" },
+        { band_id: 7, title: "B", key: "C" },
+      ])
+    ).resolves.toEqual([{ id: "n1" }, { id: "n2" }]);
+    expect(state.calls).toEqual([
+      ["from", "songs"],
+      [
+        "insert",
+        [
+          { band_id: 7, title: "A", user_id: "me" },
+          { band_id: 7, title: "B", key: "C", user_id: "me" },
+        ],
+      ],
+      ["select"],
+    ]);
+  });
+
+  it("an RLS refusal is a PermissionError; other errors are rethrown", async () => {
+    state.error = { code: "42501", message: "new row violates row-level security policy" };
+    await expect(createSongs([{ band_id: 7, title: "A" }])).rejects.toBeInstanceOf(PermissionError);
+    state.error = { code: "23505", message: "dup" };
+    await expect(createSongs([{ band_id: 7, title: "A" }])).rejects.toEqual({ code: "23505", message: "dup" });
+  });
+
+  it("without a user it throws before inserting", async () => {
+    state.user = null;
+    await expect(createSongs([{ band_id: 7, title: "A" }])).rejects.toThrow("User not authenticated");
+    expect(state.calls).toEqual([]);
   });
 });

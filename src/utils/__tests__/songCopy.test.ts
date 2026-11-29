@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { copiedKeyOf, fillFormFromSong, originalKeyToSave, type CopyableSong, type SongFormFields } from "../songCopy";
+import {
+  copiedKeyOf,
+  fillFormFromSong,
+  originalKeyToSave,
+  songCopyInput,
+  type CopyableSong,
+  type SongFormFields,
+} from "../songCopy";
 
 const emptyForm = (): SongFormFields & { hasBackingTracks: boolean } => ({
   title: "",
@@ -118,5 +125,57 @@ describe("copiedKeyOf / originalKeyToSave", () => {
   it("drops it when the key was changed by hand or nothing was copied", () => {
     expect(originalKeyToSave(copiedKeyOf(source), "C")).toBeUndefined();
     expect(originalKeyToSave(null, "Bm")).toBeUndefined();
+  });
+});
+
+describe("songCopyInput", () => {
+  it("builds the insert for the target band with every copyable field", () => {
+    expect(songCopyInput(source, 7)).toEqual({
+      band_id: 7,
+      title: "Oye Como Va",
+      artist: "Santana",
+      album: "Abraxas",
+      album_art: "https://img/abraxas.jpg",
+      release_date: "1970",
+      spotify_url: "https://open.spotify.com/track/x",
+      lyrics: "Oye como va…",
+      chords: "[Am7] [D9]",
+      key: "Bm",
+      original_key: "Am",
+      tempo: 120,
+      duration: 260,
+      time_signature: 4,
+      popularity: 0,
+      energy: 0.7,
+      danceability: 0.8,
+      tags: ["latin", "opener"],
+      language: "es",
+      country: "US",
+    });
+  });
+
+  it("leaves out empty fields, an untransposed key's original and extra columns", () => {
+    const fromDb = {
+      ...source,
+      album: null,
+      lyrics: "  ",
+      tempo: null,
+      tags: [" "],
+      original_key: "Bm",
+      has_backing_tracks: true,
+      timing_data: { sections: [] },
+      id: "src",
+      band_id: 8,
+    } as unknown as CopyableSong;
+    const input = songCopyInput(fromDb, 7);
+    expect(input.album).toBeUndefined();
+    expect(input.lyrics).toBeUndefined();
+    expect(input.tempo).toBeUndefined();
+    expect(input.tags).toBeUndefined();
+    expect(input.original_key).toBeUndefined();
+    expect(input).not.toHaveProperty("has_backing_tracks");
+    expect(input).not.toHaveProperty("timing_data");
+    expect(input).not.toHaveProperty("id");
+    expect(input.band_id).toBe(7);
   });
 });
