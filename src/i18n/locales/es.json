@@ -1209,7 +1209,26 @@
     "timingsDropped_one": "Se quitaron los tiempos de las páginas {{pages}}: el PDF nuevo tiene {{count}} página.",
     "timingsDropped_other": "Se quitaron los tiempos de las páginas {{pages}}: el PDF nuevo tiene {{count}} páginas.",
     "saveDetailsError": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
-    "replaceError": "No se pudo reemplazar el archivo. No se cambió nada. Inténtalo de nuevo."
+    "replaceError": "No se pudo reemplazar el archivo. No se cambió nada. Inténtalo de nuevo.",
+    "files": "Archivos PDF",
+    "dropOrClickMany": "Suelta aquí los PDFs o haz clic para elegirlos (varios a la vez)",
+    "dropMore": "Suelta más PDFs o haz clic para agregar",
+    "noInstrument": "Sin instrumento",
+    "removeFromList": "Quitar {{name}} de la lista",
+    "filesSkipped": "Se omitieron (no son PDF o pesan más de 50 MB): {{names}}",
+    "someFailed_one": "No se pudo subir {{count}} archivo. Los demás se guardaron. Vuelve a intentarlo.",
+    "someFailed_other": "No se pudieron subir {{count}} archivos. Los demás se guardaron. Vuelve a intentarlo.",
+    "uploadCount_one": "Subir PDF",
+    "uploadCount_other": "Subir {{count}} PDFs",
+    "retryCount_one": "Reintentar",
+    "retryCount_other": "Reintentar {{count}}",
+    "uploadingProgress": "Subiendo {{done}} de {{total}}…",
+    "queueStatus": {
+      "pending": "Listo para subir",
+      "uploading": "Subiendo",
+      "done": "Subido",
+      "failed": "No se pudo subir"
+    }
   },
   "performance": {
     "chords": "Acordes",

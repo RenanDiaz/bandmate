@@ -39,10 +39,14 @@ import type { PageTiming } from "../services/songsService";
 import { isPermissionDenied } from "../services/permissionError";
 import { countPdfPages } from "../lib/pdfPageCount";
 import { trimPageTimings } from "../utils/pageTimings";
+import { guessInstrument, suggestSheetMusicName } from "../utils/sheetMusicNames";
+import { UploadQueueRows, type UploadQueueItem } from "./sheet-music/UploadQueueRows";
 
 interface SheetMusicUploadProps {
   songId: string;
   bandId: number;
+  /** Removed from the start of picked file names for the suggested PDF name. */
+  songTitle?: string;
   backingTrackUrl?: string;
   onUpdate?: () => void;
 }
@@ -586,6 +590,7 @@ function SortableSheetMusicRow({
 export default function SheetMusicUpload({
   songId,
   bandId,
+  songTitle,
   backingTrackUrl,
   onUpdate,
 }: SheetMusicUploadProps) {
@@ -603,6 +608,10 @@ export default function SheetMusicUpload({
   const [name, setName] = useState("");
   const [instrument, setInstrument] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Add mode: the picked PDFs, uploaded one at a time
+  const [queue, setQueue] = useState<UploadQueueItem[]>([]);
+  const queueKey = useRef(0);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
   // The row being edited; null = adding a new PDF
   const [editing, setEditing] = useState<SheetMusic | null>(null);
   // Edit mode: pages whose timings the picked replacement file can't keep
@@ -678,6 +687,7 @@ export default function SheetMusicUpload({
     setName("");
     setInstrument("");
     setSelectedFile(null);
+    setQueue([]);
     setEditing(null);
     setDroppedPages([]);
     setPageCount(null);
@@ -705,10 +715,35 @@ export default function SheetMusicUpload({
   };
 
   const closeModal = () => {
+    if (uploading) return;
     setShowModal(false);
     resetModal();
   };
 
+  /** Add mode: queue every picked PDF with a suggested name and instrument. */
+  const handleFilesPicked = (files: File[]) => {
+    const rejected: string[] = [];
+    const added: UploadQueueItem[] = [];
+    for (const file of files) {
+      if (file.type !== "application/pdf" || file.size > 50 * 1024 * 1024) {
+        rejected.push(file.name);
+        continue;
+      }
+      queueKey.current += 1;
+      added.push({
+        key: `q${queueKey.current}`,
+        file,
+        name: suggestSheetMusicName(file.name, songTitle),
+        instrument: guessInstrument(file.name),
+        status: "pending",
+      });
+    }
+    setQueue((previous) => [...previous, ...added]);
+    setError(rejected.length > 0 ? t("sheetMusic.filesSkipped", { names: rejected.join(", ") }) : null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /** Edit mode: the replacement file. */
   const handleFileSelect = (file: File) => {
     if (file.type !== "application/pdf") {
       setError(t("sheetMusic.pdfOnly"));
@@ -735,39 +770,99 @@ export default function SheetMusicUpload({
           setCountingPages(false);
         });
       }
-      return;
-    }
-
-    // Auto-fill name from filename if empty
-    if (!name) {
-      const fileName = file.name.replace(/\.pdf$/i, "");
-      setName(fileName);
     }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleFileSelect(file);
+    const files = Array.from(e.target.files ?? []);
+    if (editing) {
+      if (files[0]) handleFileSelect(files[0]);
+    } else if (files.length > 0) {
+      handleFilesPicked(files);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleFileSelect(file);
+    if (uploading) return;
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (editing) {
+      if (files[0]) handleFileSelect(files[0]);
+    } else if (files.length > 0) {
+      handleFilesPicked(files);
+    }
   };
+
+  const toUpload = queue.filter((item) => item.status === "pending" || item.status === "failed");
+  const onlyRetries = toUpload.length > 0 && toUpload.every((item) => item.status === "failed");
 
   const detailsChanged =
     editing !== null && (name.trim() !== editing.name || instrument !== (editing.instrument ?? ""));
   const canSubmit = editing
     ? !!name.trim() && (detailsChanged || !!selectedFile) && !countingPages
-    : !!selectedFile && !!name.trim();
+    : toUpload.length > 0 && toUpload.every((item) => !!item.name.trim());
+
+  /**
+   * Add mode: uploads the pending and failed rows one at a time, so a weak
+   * connection fails one file, not the batch. Uploaded rows are never rolled
+   * back; failed ones stay for Retry (spec §2.10).
+   */
+  const uploadQueue = async () => {
+    const setStatus = (key: string, status: UploadQueueItem["status"]) =>
+      setQueue((previous) => previous.map((item) => (item.key === key ? { ...item, status } : item)));
+
+    let uploaded = 0;
+    let failed = 0;
+    let denied = false;
+    setProgress({ done: 0, total: toUpload.length });
+    for (const item of toUpload) {
+      setStatus(item.key, "uploading");
+      try {
+        await addSheetMusic(item.file, {
+          bandId,
+          songId,
+          name: item.name.trim(),
+          instrument: item.instrument || undefined,
+        });
+        setStatus(item.key, "done");
+        uploaded += 1;
+        setProgress((previous) => ({ ...previous, done: previous.done + 1 }));
+      } catch (err) {
+        console.error("Upload failed:", item.file.name, err);
+        setStatus(item.key, "failed");
+        failed += 1;
+        if (isPermissionDenied(err)) {
+          denied = true;
+          break;
+        }
+      }
+    }
+
+    if (uploaded > 0) {
+      await loadSheetMusic();
+      onUpdate?.();
+    }
+    return { failed, denied };
+  };
 
   const handleSubmit = async () => {
     if (!canSubmit || uploading) return;
 
     setUploading(true);
     setError(null);
+
+    if (!editing) {
+      const { failed, denied } = await uploadQueue();
+      setUploading(false);
+      if (denied) setError(t("common.noPermission"));
+      else if (failed > 0) setError(t("sheetMusic.someFailed", { count: failed }));
+      else {
+        setShowModal(false);
+        resetModal();
+      }
+      return;
+    }
 
     try {
       if (editing) {
@@ -978,6 +1073,8 @@ export default function SheetMusicUpload({
               }}
             >
             <ModalBody>
+              {editing && (
+              <>
               <FormGroup>
                 <Label>{t("sheetMusic.name", "Name")} *</Label>
                 <Input
@@ -1003,10 +1100,12 @@ export default function SheetMusicUpload({
                   ))}
                 </Select>
               </FormGroup>
+              </>
+              )}
 
               <FormGroup>
                 <Label>
-                  {editing ? t("sheetMusic.replaceFile") : <>{t("sheetMusic.file", "PDF File")} *</>}
+                  {editing ? t("sheetMusic.replaceFile") : <>{t("sheetMusic.files")} *</>}
                 </Label>
                 <UploadZone
                   $isDragging={isDragging}
@@ -1022,6 +1121,8 @@ export default function SheetMusicUpload({
                     ref={fileInputRef}
                     type="file"
                     accept="application/pdf"
+                    multiple={!editing}
+                    disabled={uploading}
                     onChange={handleInputChange}
                   />
                   <UploadIcon $hasFile={!!selectedFile}>
@@ -1033,7 +1134,9 @@ export default function SheetMusicUpload({
                     <UploadText>
                       {editing
                         ? t("sheetMusic.replaceDropOrClick")
-                        : t("sheetMusic.dropOrClick", "Drop PDF here or click to select")}
+                        : queue.length > 0
+                          ? t("sheetMusic.dropMore")
+                          : t("sheetMusic.dropOrClickMany")}
                     </UploadText>
                   )}
                   <UploadHint>
@@ -1041,6 +1144,17 @@ export default function SheetMusicUpload({
                   </UploadHint>
                 </UploadZone>
               </FormGroup>
+
+              {!editing && queue.length > 0 && (
+                <UploadQueueRows
+                  items={queue}
+                  busy={uploading}
+                  onChange={(key, patch) =>
+                    setQueue((previous) => previous.map((item) => (item.key === key ? { ...item, ...patch } : item)))
+                  }
+                  onRemove={(key) => setQueue((previous) => previous.filter((item) => item.key !== key))}
+                />
+              )}
 
               {editing && selectedFile && (
                 <ReplaceHint>
@@ -1072,7 +1186,9 @@ export default function SheetMusicUpload({
                 {uploading ? (
                   <>
                     <Spinner />
-                    {t("sheetMusic.uploading", "Uploading...")}
+                    {editing
+                      ? t("sheetMusic.uploading", "Uploading...")
+                      : t("sheetMusic.uploadingProgress", progress)}
                   </>
                 ) : editing ? (
                   <>
@@ -1081,8 +1197,10 @@ export default function SheetMusicUpload({
                   </>
                 ) : (
                   <>
-                    <i className="bi bi-cloud-arrow-up" />
-                    {t("sheetMusic.upload")}
+                    <i className={onlyRetries ? "bi bi-arrow-clockwise" : "bi bi-cloud-arrow-up"} />
+                    {onlyRetries
+                      ? t("sheetMusic.retryCount", { count: toUpload.length })
+                      : t("sheetMusic.uploadCount", { count: Math.max(toUpload.length, 1) })}
                   </>
                 )}
               </Button>

@@ -1209,7 +1209,26 @@
     "timingsDropped_one": "Timings for pages {{pages}} were removed: the new PDF has {{count}} page.",
     "timingsDropped_other": "Timings for pages {{pages}} were removed: the new PDF has {{count}} pages.",
     "saveDetailsError": "Failed to save the changes. Please try again.",
-    "replaceError": "Failed to replace the file. Nothing was changed. Please try again."
+    "replaceError": "Failed to replace the file. Nothing was changed. Please try again.",
+    "files": "PDF files",
+    "dropOrClickMany": "Drop PDFs here or click to select (several at once)",
+    "dropMore": "Drop more PDFs or click to add",
+    "noInstrument": "No instrument",
+    "removeFromList": "Remove {{name}} from the list",
+    "filesSkipped": "Skipped (not a PDF or over 50 MB): {{names}}",
+    "someFailed_one": "{{count}} file couldn't be uploaded. The others were saved. Try it again.",
+    "someFailed_other": "{{count}} files couldn't be uploaded. The others were saved. Try them again.",
+    "uploadCount_one": "Upload PDF",
+    "uploadCount_other": "Upload {{count}} PDFs",
+    "retryCount_one": "Retry",
+    "retryCount_other": "Retry {{count}}",
+    "uploadingProgress": "Uploading {{done}} of {{total}}…",
+    "queueStatus": {
+      "pending": "Ready to upload",
+      "uploading": "Uploading",
+      "done": "Uploaded",
+      "failed": "Upload failed"
+    }
   },
   "performance": {
     "chords": "Chords",

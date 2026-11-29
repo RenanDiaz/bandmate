@@ -1749,6 +1749,7 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
               <SheetMusicUpload
                 songId={currentSong.id}
                 bandId={setlist.band_id}
+                songTitle={currentSong.title}
                 onUpdate={perf.onSheetMusicUploaded}
               />
             </AddPdfModalBody>

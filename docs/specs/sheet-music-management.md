@@ -1,6 +1,6 @@
 # Spec: Sheet music management
 
-> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phase 2 not started · **Created:** 2026-11-28 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phase 2 in progress (PR 2.1 implemented) · **Created:** 2026-11-28 · **Owner:** Renán Díaz
 > **Origin:** "Me gustaría poder gestionar más fácilmente los PDFs de las
 > canciones … para las canciones de una banda".
 > **Scope:** see which songs have sheet music (and which lack your
@@ -183,8 +183,16 @@
 ### Phase 2
 
 - **Multi-select in the song:** the add modal accepts `multiple` and
-  several dropped files; one row per file (name, instrument, remove). The
-  existing single-file flow becomes the one-row case.
+  several dropped files; one row per file (`UploadQueueRows`,
+  `src/components/sheet-music/`: name, instrument, status, remove). The
+  single-file flow is the one-row case. Suggestions come from
+  `src/utils/sheetMusicNames.ts`: `guessInstrument(fileName)` and
+  `suggestSheetMusicName(fileName, songTitle)` (drops the song's title and
+  the separator after it, so "De_musica_ligera - bajo.pdf" → "Bajo"). Rows
+  upload one at a time with `addSheetMusic`; the button reads "Upload N
+  PDFs", then "Retry N" for the failed ones, and the modal closes when
+  every row is saved. Non-PDF and > 50 MB files are skipped with a line
+  naming them. The modal can't be closed mid-upload.
 - **Import:** `ImportSheetMusicModal` (`src/components/sheet-music/`), from
   a button next to "Import songs" in `/songs`. Steps: pick (input
   `multiple`, drop zone, folder input with `webkitdirectory` when
