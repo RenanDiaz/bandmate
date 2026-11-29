@@ -394,12 +394,17 @@
       "sheetMusicCopied_other": "{{count}} PDFs copiados",
       "sheetMusicPartial": "Se copiaron {{copied}} de {{total}} PDFs. Inténtalo de nuevo para el resto.",
       "sheetMusicNothing": "Esta canción ya tiene esos PDFs.",
-      "sheetMusicError": "No se pudieron copiar las partituras."
+      "sheetMusicError": "No se pudieron copiar las partituras.",
+      "copiedHintPdfs": "Llenado desde {{band}}. No se copian los tiempos de la letra ni la marca de pistas. Revisa los campos antes de guardar.",
+      "alsoCopySheetMusic_one": "Copiar también su partitura (1 PDF)",
+      "alsoCopySheetMusic_other": "Copiar también sus partituras ({{count}} PDFs)",
+      "sheetMusicAfterSavePartial": "La canción se guardó, pero no se pudieron copiar {{failed}} de {{total}} PDFs. Cópialos desde Editar Canción.",
+      "sheetMusicAfterSaveError": "La canción se guardó, pero no se pudieron copiar sus partituras. Cópialas desde Editar Canción."
     },
     "copyFromBand": {
       "open": "Copiar de otra banda",
       "title": "Copiar canciones de otra banda",
-      "intro": "Las copias van a {{band}} con su letra, acordes, tono y tempo. No se copian los tiempos de la letra, las partituras ni la marca de pistas, y lo que cambies después en una canción no cambia la otra.",
+      "intro": "Las copias van a {{band}} con su letra, acordes, tono y tempo, y sus partituras si lo marcas. No se copian los tiempos de la letra ni la marca de pistas, y lo que cambies después en una canción no cambia la otra.",
       "sourceLabel": "Desde",
       "searchPlaceholder": "Título o artista",
       "selectAll": "Seleccionar todas",
@@ -415,7 +420,13 @@
       "copying": "Copiando…",
       "copied_one": "1 canción copiada",
       "copied_other": "{{count}} canciones copiadas",
-      "copyError": "No se pudieron copiar las canciones. No se copió ninguna."
+      "copyError": "No se pudieron copiar las canciones. No se copió ninguna.",
+      "alsoCopySheetMusic_one": "Copiar también sus partituras (1 PDF)",
+      "alsoCopySheetMusic_other": "Copiar también sus partituras ({{count}} PDFs)",
+      "copyingSheetMusic": "Copiando partituras {{done}}/{{total}}…",
+      "copiedWithPdfs_one": "1 canción copiada con {{pdfs}}",
+      "copiedWithPdfs_other": "{{count}} canciones copiadas con {{pdfs}}",
+      "pdfsPartial": "{{songs}}, pero no se pudieron copiar {{failed}} de {{total}} PDFs. Cópialos desde Editar Canción."
     },
     "musicalDetails": "Detalles Musicales",
     "energyHelp": "Nivel de energía de 0.0 (bajo) a 1.0 (alto)",

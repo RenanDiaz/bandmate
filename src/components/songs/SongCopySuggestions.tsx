@@ -27,7 +27,7 @@ export interface CopySuggestion {
    * nothing to add or change isn't shown (§2.13).
    */
   gain: { adds: CopyField[]; changes: CopyField[] } | null;
-  /** Edit modal: how many of its PDFs this song lacks (§2.15); null = not counted. */
+  /** How many of its PDFs this song lacks (§2.15, §2.16); null = not counted. */
   pdfs?: number | null;
 }
 
@@ -71,6 +71,11 @@ interface Props {
   onUse: (id: string, how: CopyHow) => void;
   /** Edit modal: copy the suggestion's PDFs into the song (asks first). */
   onCopySheetMusic?: (id: string) => void;
+  /**
+   * Add form, after Use (§2.16): "Also copy its sheet music (N PDFs)", run
+   * after the song is created. Omitted when the used song has no PDFs.
+   */
+  sheetMusicOption?: { count: number; checked: boolean; onChange: (checked: boolean) => void };
 }
 
 const songLabel = (title: string, artist?: string | null) => (artist ? `${title} — ${artist}` : title);
@@ -85,6 +90,7 @@ export function SongCopySuggestions({
   disabled,
   onUse,
   onCopySheetMusic,
+  sheetMusicOption,
 }: Props) {
   const { t } = useTranslation();
   // Hidden until loaded and when they bring nothing; the add form keeps the
@@ -128,6 +134,8 @@ export function SongCopySuggestions({
                 .filter(Boolean)
                 .join(", ");
               const copied = s.id === copiedId;
+              // The add form's used suggestion: the checkbox below says what's left (its PDFs).
+              const showGain = !(mode === "add" && copied) && (addsText || changes.length > 0);
               const busy = disabled || loadingId !== null;
               const fillDisabled = busy || (s.gain?.adds.length ?? 0) === 0;
               const spinner = loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>;
@@ -141,7 +149,7 @@ export function SongCopySuggestions({
                         <span key={part}> · {part}</span>
                       ))}
                     </RowMeta>
-                    {(addsText || changes.length > 0) && (
+                    {showGain && (
                       <Gain>
                         {addsText && <Adds>{t("songs.copy.adds", { fields: addsText })}</Adds>}
                         {addsText && changes.length > 0 && " · "}
@@ -208,8 +216,28 @@ export function SongCopySuggestions({
       {copiedBandName && (
         <Hint>
           <i className="bi bi-info-circle" aria-hidden="true"></i>
-          {t(mode === "edit" ? "songs.copy.editHint" : "songs.copy.copiedHint", { band: copiedBandName })}
+          {t(
+            mode === "edit"
+              ? "songs.copy.editHint"
+              : sheetMusicOption
+                ? "songs.copy.copiedHintPdfs"
+                : "songs.copy.copiedHint",
+            { band: copiedBandName }
+          )}
         </Hint>
+      )}
+
+      {mode === "add" && copiedBandName && sheetMusicOption && (
+        <PdfOption>
+          <input
+            type="checkbox"
+            checked={sheetMusicOption.checked}
+            disabled={disabled}
+            onChange={(e) => sheetMusicOption.onChange(e.target.checked)}
+          />
+          <i className="bi bi-file-earmark-music" aria-hidden="true"></i>
+          {t("songs.copy.alsoCopySheetMusic", { count: sheetMusicOption.count })}
+        </PdfOption>
       )}
     </Wrapper>
   );
@@ -219,6 +247,23 @@ const Wrapper = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${theme.space[2]};
+`;
+
+const PdfOption = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  margin: 0;
+  font-size: ${theme.fontSizes.bodySm};
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: ${theme.colors.brand.primary};
+  }
 `;
 
 const Duplicate = styled.div`

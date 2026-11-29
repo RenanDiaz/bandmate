@@ -215,3 +215,25 @@ export function originalKeyOnEdit(edited: EditedKey | null, formKey: string): st
   if (!edited || formKey.trim() !== edited.key) return undefined;
   return edited.originalKey;
 }
+
+/**
+ * Each source song with the song a bulk copy created from it (§2.16), to copy
+ * its sheet music next. The insert answers in the order it was given, so a
+ * row at the same index with the same title is taken first; otherwise the
+ * first unpaired row with that title. A source with no such row is left out.
+ */
+export function pairCopies<S extends { title: string }, C extends { title: string }>(
+  sources: readonly S[],
+  created: readonly C[]
+): Array<[S, C]> {
+  const used = new Set<number>();
+  const pairs: Array<[S, C]> = [];
+  sources.forEach((source, index) => {
+    let match = created[index]?.title === source.title && !used.has(index) ? index : -1;
+    if (match === -1) match = created.findIndex((row, i) => !used.has(i) && row.title === source.title);
+    if (match === -1) return;
+    used.add(match);
+    pairs.push([source, created[match]]);
+  });
+  return pairs;
+}

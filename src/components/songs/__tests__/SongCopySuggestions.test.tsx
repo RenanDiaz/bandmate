@@ -142,6 +142,20 @@ describe("SongCopySuggestions", () => {
     expect(onlyPdfs.match(/disabled=""/g)).toHaveLength(2);
   });
 
+  it("add mode after Use: the used row drops its gain line and the PDF option shows, checked (§2.16)", () => {
+    const html = render({
+      suggestions: [suggestion({ pdfs: 2 })],
+      copiedId: "s1",
+      copiedBandName: "Los Lunes",
+      sheetMusicOption: { count: 2, checked: true, onChange: () => {} },
+    });
+    expect(text(html)).toContain("Los Lunes · Am · 120 BPM Copied");
+    expect(text(html)).not.toContain("Adds");
+    expect(text(html)).toContain("Filled from Los Lunes. Line timings and the backing-track setting aren't copied.");
+    expect(text(html)).toContain("Also copy its sheet music (2 PDFs)");
+    expect(html).toContain('type="checkbox" checked=""');
+  });
+
   it("warns about a duplicate in this band", () => {
     expect(text(render({ duplicate: { title: "Oye Como Va", artist: "Santana" } }))).toBe(
       "Already in this band: Oye Como Va — Santana"

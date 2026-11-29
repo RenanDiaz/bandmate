@@ -11,6 +11,7 @@ import { useOtherBandsSongMatches } from "../hooks/useOtherBandsSongMatches";
 import { findDuplicateSong } from "../utils/songMatch";
 import { copiedKeyOf, fillFormFromSong, originalKeyToSave, type CopiedKey } from "../utils/songCopy";
 import { SongCopySuggestions } from "./songs/SongCopySuggestions";
+import { copySheetMusicToSong } from "../services/songSheetMusicService";
 import { Select } from "./ui/Select";
 
 interface Props {
@@ -25,6 +26,8 @@ interface CopiedFrom {
   id: string;
   bandName: string;
   key: CopiedKey | null;
+  /** Its PDFs when Use was tapped (null: not counted yet). */
+  pdfs: number | null;
 }
 
 export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
@@ -61,8 +64,14 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
     bandId,
     form: formData,
     enabled: isExpanded,
+    countSheetMusic: true,
   });
   const [copiedFrom, setCopiedFrom] = useState<CopiedFrom | null>(null);
+  // "Also copy its sheet music" (§2.16): on by default, run after the song is created.
+  const [copyPdfs, setCopyPdfs] = useState(true);
+  const copiedPdfs = copiedFrom
+    ? (suggestions.find((s) => s.id === copiedFrom.id)?.pdfs ?? copiedFrom.pdfs ?? 0)
+    : 0;
 
   const duplicate = useMemo(
     () => findDuplicateSong(formData.title, formData.artist, bandSongs),
@@ -76,7 +85,13 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
       return;
     }
     setFormData((prev) => fillFormFromSong(prev, source.song));
-    setCopiedFrom({ id, bandName: source.bandName, key: copiedKeyOf(source.song) });
+    setCopiedFrom({
+      id,
+      bandName: source.bandName,
+      key: copiedKeyOf(source.song),
+      pdfs: suggestions.find((s) => s.id === id)?.pdfs ?? null,
+    });
+    setCopyPdfs(true);
     setMetadataFetched(false);
   };
 
@@ -145,6 +160,21 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
     }
   };
 
+  /** The used song's PDFs into the song just created; the song stays whatever happens. */
+  const copySheetMusicAfterCreate = async (sourceSongId: string, songId: string) => {
+    try {
+      const { copied, failed } = await copySheetMusicToSong(sourceSongId, { songId, bandId });
+      if (failed > 0) {
+        toast.warning(t("songs.copy.sheetMusicAfterSavePartial", { failed, total: copied + failed }));
+      } else if (copied > 0) {
+        toast.success(t("songs.copy.sheetMusicCopied", { count: copied }));
+      }
+    } catch (error) {
+      console.error("Failed to copy sheet music:", error);
+      toast.warning(t("songs.copy.sheetMusicAfterSaveError"));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) return;
@@ -180,7 +210,10 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
         has_backing_tracks: formData.hasBackingTracks,
       };
 
-      await createSong(songInput);
+      const created = await createSong(songInput);
+      if (copiedFrom && copyPdfs && copiedPdfs > 0) {
+        await copySheetMusicAfterCreate(copiedFrom.id, created.id);
+      }
       setFormData({
         title: "",
         artist: "",
@@ -275,6 +308,9 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
           loadingId={loadingCopyId}
           disabled={isSubmitting}
           onUse={handleUseCopy}
+          sheetMusicOption={
+            copiedPdfs > 0 ? { count: copiedPdfs, checked: copyPdfs, onChange: setCopyPdfs } : undefined
+          }
         />
 
         <CheckboxGroup>

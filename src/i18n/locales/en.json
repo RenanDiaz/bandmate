@@ -396,12 +396,17 @@
       "sheetMusicCopied_other": "{{count}} PDFs copied",
       "sheetMusicPartial": "Copied {{copied}} of {{total}} PDFs. Try again for the rest.",
       "sheetMusicNothing": "This song already has those PDFs.",
-      "sheetMusicError": "Couldn't copy the sheet music."
+      "sheetMusicError": "Couldn't copy the sheet music.",
+      "copiedHintPdfs": "Filled from {{band}}. Line timings and the backing-track setting aren't copied. Check the fields before saving.",
+      "alsoCopySheetMusic_one": "Also copy its sheet music (1 PDF)",
+      "alsoCopySheetMusic_other": "Also copy its sheet music ({{count}} PDFs)",
+      "sheetMusicAfterSavePartial": "The song was saved, but {{failed}} of {{total}} PDFs couldn't be copied. Copy them from Edit Song.",
+      "sheetMusicAfterSaveError": "The song was saved, but its sheet music couldn't be copied. Copy it from Edit Song."
     },
     "copyFromBand": {
       "open": "Copy from another band",
       "title": "Copy songs from another band",
-      "intro": "The copies go to {{band}} with their lyrics, chords, key and tempo. Line timings, sheet music and the backing-track setting aren't copied, and later edits to either song don't change the other.",
+      "intro": "The copies go to {{band}} with their lyrics, chords, key and tempo, and their sheet music if you check it. Line timings and the backing-track setting aren't copied, and later edits to either song don't change the other.",
       "sourceLabel": "From",
       "searchPlaceholder": "Title or artist",
       "selectAll": "Select all",
@@ -416,7 +421,13 @@
       "copying": "Copying…",
       "copied_one": "1 song copied",
       "copied_other": "{{count}} songs copied",
-      "copyError": "Couldn't copy the songs. Nothing was copied."
+      "copyError": "Couldn't copy the songs. Nothing was copied.",
+      "alsoCopySheetMusic_one": "Also copy their sheet music (1 PDF)",
+      "alsoCopySheetMusic_other": "Also copy their sheet music ({{count}} PDFs)",
+      "copyingSheetMusic": "Copying sheet music {{done}}/{{total}}…",
+      "copiedWithPdfs_one": "1 song copied with {{pdfs}}",
+      "copiedWithPdfs_other": "{{count}} songs copied with {{pdfs}}",
+      "pdfsPartial": "{{songs}}, but {{failed}} of {{total}} PDFs couldn't be copied. Copy them from Edit Song."
     },
     "musicalDetails": "Musical Details",
     "energyHelp": "Energy level from 0.0 (low) to 1.0 (high)",

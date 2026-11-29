@@ -1,6 +1,6 @@
 # Spec: Copy songs between your bands
 
-> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PRs 3.1, 3.2); Phase 4 in progress (PR 4.1); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PRs 3.1, 3.2), Phase 4 implemented (PRs 4.1, 4.2); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
@@ -149,7 +149,18 @@
     suggestion that brings only PDFs is shown.
 16. **Phase 4 in the add forms (PR 4.2).** **Use** in the new-song form and
     the bulk copy dialog get "Also copy its sheet music (N PDFs)", run
-    after the song is created.
+    after the song is created. The option is **on by default** (it is what
+    a copy is for) and shows only when there are PDFs: in the form after
+    **Use** (the suggestion already says "Adds …, N PDFs"; the hint then
+    stops saying sheet music isn't copied), in the dialog's footer with
+    the selected songs' total (each row shows its count, from one
+    `getSheetMusicSummary` read of the source band; a failed read only
+    hides the option). The song is created first and stays whatever
+    happens to its PDFs: a failure is a warning that says how many weren't
+    copied and to finish from Edit Song (PR 4.1). The dialog copies one
+    song's PDFs at a time ("Copying sheet music 2/5…") and toasts once
+    ("3 songs copied with 5 PDFs"). Each new song is paired with its source
+    by insert order, checked against the title (`pairCopies`).
 
 ## 3. Acceptance criteria
 
@@ -267,7 +278,7 @@
 | Copy service | `copySheetMusicToSong(sourceSongId, target: { songId, bandId })` in `songSheetMusicService.ts`: role check on B, then per PDF copy → insert (position after the target's), insert failure removes the object; returns `{ copied, skipped, failed }` → service test |
 | Counts in the panel (PR 4.1) | `useOtherBandsSongMatches({ …, sheetMusicFor })`: the matches' and the target song's PDFs in one `getSheetMusicForSongs` read; `pdfs` on each suggestion; `SongCopySuggestions` edit mode: "Adds N PDFs" + **Copy sheet music (N)** |
 | Wiring (PR 4.1) | `EditSongModal.tsx`: `ConfirmModal`, the service, toast, remount `SheetMusicUpload` and reload the counts |
-| Add forms (PR 4.2) | `NewSongForm` (after `createSong`) and `CopySongsFromBandModal` (after `createSongs`) |
+| Add forms (PR 4.2) | `useOtherBandsSongMatches({ countSheetMusic })` counts the matches' PDFs for a song not created yet; `SongCopySuggestions` add mode: `sheetMusicOption` checkbox after Use; `NewSongForm` calls `copySheetMusicToSong` after `createSong`. `CopySongsFromBandModal`: `getSheetMusicSummary(source)` for the counts, footer checkbox, `pairCopies(sources, created)` (`songCopy.ts`, → `songCopy.test.ts`) then one `copySheetMusicToSong` per song with PDFs → `NewSongFormCopy.test.tsx`, `CopySongsFromBandModal.test.tsx` |
 
 ## 5. Phases and PRs
 
@@ -320,10 +331,14 @@ with its PDFs, as B's own copies.
 AC18; Copy sheet music, check the list and open a PDF in performance mode
 as a B member who isn't in A → AC19; open the modal again → AC20; delete
 the copy in B, A still has it → AC21; with that setlist saved offline in B
-→ AC22.
+→ AC22; the PR 4.2 checks below → AC23.
 
 - **PR 4.1** — the edit modal: everything in §4 Phase 4 but the add forms.
 - **PR 4.2** — the new-song form and the bulk copy dialog (AC23).
+  Validate: in B add a song A has with PDFs, Use, keep "Also copy its
+  sheet music" checked, Save → the new song has them; Copy from another
+  band with two songs with PDFs → the toast counts them and each new
+  song has its own.
 
 ## 6. Not in scope (possible follow-ups)
 
