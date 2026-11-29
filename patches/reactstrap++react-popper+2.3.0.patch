@@ -1,0 +1,51 @@
+diff --git a/node_modules/reactstrap/node_modules/react-popper/dist/index.umd.js b/node_modules/reactstrap/node_modules/react-popper/dist/index.umd.js
+index 9afaa46..ee181be 100644
+--- a/node_modules/reactstrap/node_modules/react-popper/dist/index.umd.js
++++ b/node_modules/reactstrap/node_modules/react-popper/dist/index.umd.js
+@@ -20,9 +20,9 @@
+       };
+     }, []);
+     var handleSetReferenceNode = React.useCallback(function (node) {
+-      if (!hasUnmounted.current) {
+-        setReferenceNode(node);
+-      }
++      // Patched for React 19 StrictMode: refs re-attach after the simulated unmount,
++    // so the guard dropped the reference for good. setState after unmount is a no-op.
++    setReferenceNode(node);
+     }, []);
+     return /*#__PURE__*/React.createElement(ManagerReferenceNodeContext.Provider, {
+       value: referenceNode
+diff --git a/node_modules/reactstrap/node_modules/react-popper/lib/cjs/Manager.js b/node_modules/reactstrap/node_modules/react-popper/lib/cjs/Manager.js
+index a8e5517..3ced841 100644
+--- a/node_modules/reactstrap/node_modules/react-popper/lib/cjs/Manager.js
++++ b/node_modules/reactstrap/node_modules/react-popper/lib/cjs/Manager.js
+@@ -31,9 +31,9 @@ function Manager(_ref) {
+     };
+   }, []);
+   var handleSetReferenceNode = React.useCallback(function (node) {
+-    if (!hasUnmounted.current) {
+-      setReferenceNode(node);
+-    }
++    // Patched for React 19 StrictMode: refs re-attach after the simulated unmount,
++    // so the guard dropped the reference for good. setState after unmount is a no-op.
++    setReferenceNode(node);
+   }, []);
+   return /*#__PURE__*/React.createElement(ManagerReferenceNodeContext.Provider, {
+     value: referenceNode
+diff --git a/node_modules/reactstrap/node_modules/react-popper/lib/esm/Manager.js b/node_modules/reactstrap/node_modules/react-popper/lib/esm/Manager.js
+index 5df2908..8eee564 100644
+--- a/node_modules/reactstrap/node_modules/react-popper/lib/esm/Manager.js
++++ b/node_modules/reactstrap/node_modules/react-popper/lib/esm/Manager.js
+@@ -15,9 +15,9 @@ export function Manager(_ref) {
+     };
+   }, []);
+   var handleSetReferenceNode = React.useCallback(function (node) {
+-    if (!hasUnmounted.current) {
+-      setReferenceNode(node);
+-    }
++    // Patched for React 19 StrictMode: refs re-attach after the simulated unmount,
++    // so the guard dropped the reference for good. setState after unmount is a no-op.
++    setReferenceNode(node);
+   }, []);
+   return /*#__PURE__*/React.createElement(ManagerReferenceNodeContext.Provider, {
+     value: referenceNode

@@ -15,6 +15,17 @@ npm run icons    # Regenerate the PWA icons (needs sharp)
 npm run vapid-keys # Print a new VAPID key pair for push (docs/setup/push-notifications.md)
 ```
 
+`postinstall` runs `patch-package`, which applies `patches/` on every
+install (local, CI, Vercel). Today there is one patch,
+`patches/reactstrap++react-popper+2.3.0.patch`: react-popper 2.3's `Manager`
+dropped the toggle's ref after StrictMode's simulated unmount (React 19
+re-attaches refs), so every reactstrap `Dropdown` menu opened at (0,0) in
+`npm run dev` (production was fine). The patch removes that guard. Tested by
+`src/lib/__tests__/reactstrapDropdownStrictMode.test.tsx`. If reactstrap or
+react-popper changes version, patch-package warns (or fails the install when
+the patch no longer applies): redo or drop the patch, and the test tells you
+whether it is still needed.
+
 Local Node: 22 (`.nvmrc`, for `nvm use`; Vercel ignores it). There is no
 `package.json` `"engines"` on purpose: it would override the Vercel project's
 Node.js setting (Settings → Build and Deployment), which decides the
@@ -1062,7 +1073,8 @@ needed") so reviewers know it was checked, not skipped.
 | `pdfjs-dist` | Pinned to the **exact** version `react-pdf` depends on; its worker is bundled from the app origin (`src/lib/pdfWorker.ts`) and precached so the viewer starts offline. Bump both together |
 | `papaparse` | CSV import for songs |
 | `styled-components` | CSS-in-JS styling |
-| `reactstrap` | Bootstrap React components |
+| `reactstrap` | Bootstrap React components (its react-popper is patched, see "Build & Development Commands") |
+| `patch-package` | Applies `patches/` on `postinstall` (dev only) |
 
 ## Common Development Tasks
 
