@@ -12,7 +12,16 @@ vi.mock("../../../services/songsService", async (importOriginal) => ({
   getSongsByIds: vi.fn(),
 }));
 
+vi.mock("../../../services/songSheetMusicService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../services/songSheetMusicService")>()),
+  getSheetMusicSummary: vi.fn(),
+  copySheetMusicToSong: vi.fn(),
+}));
+
 const { createSongs, getSongsForBands, getSongsByIds } = await import("../../../services/songsService");
+const { getSheetMusicSummary, copySheetMusicToSong, summarizeSheetMusic } = await import(
+  "../../../services/songSheetMusicService"
+);
 const { CopySongsFromBandModal } = await import("../CopySongsFromBandModal");
 
 const light = (id: string, band_id: number, title: string, artist?: string, extra: Partial<SongMatchRow> = {}) =>
@@ -56,6 +65,8 @@ const checkbox = (name: RegExp) => screen.getByRole("checkbox", { name });
 const copyButton = () => screen.getByRole("button", { name: /^Copy/ });
 
 beforeEach(() => {
+  vi.mocked(getSheetMusicSummary).mockReset().mockResolvedValue(new Map());
+  vi.mocked(copySheetMusicToSong).mockReset().mockResolvedValue({ copied: 0, skipped: 0, failed: 0 });
   vi.mocked(createSongs).mockReset().mockImplementation(async (inputs) => inputs.map((_, i) => full(`n${i}`, "x")));
   vi.mocked(getSongsForBands)
     .mockReset()
@@ -179,5 +190,90 @@ describe("CopySongsFromBandModal (Phase 2)", () => {
     vi.mocked(getSongsForBands).mockResolvedValue([]);
     renderModal();
     expect(await screen.findByText("This band has no songs.")).toBeTruthy();
+  });
+});
+
+describe("CopySongsFromBandModal — also copy their sheet music (Phase 4, §2.16, AC23)", () => {
+  beforeEach(() => {
+    // Persiana has 2 PDFs, Lamento 1, the rest none.
+    vi.mocked(getSheetMusicSummary).mockResolvedValue(
+      summarizeSheetMusic([
+        { song_id: "a", instrument: "guitar", name: "Guitarra" },
+        { song_id: "a", instrument: "bass", name: "Bajo" },
+        { song_id: "b", instrument: null, name: "Partitura" },
+      ])
+    );
+    // The insert answers in order, with the titles it was given.
+    vi.mocked(createSongs).mockImplementation(async (inputs) => inputs.map((input, i) => full(`n${i}`, input.title)));
+  });
+
+  it("shows each song's PDFs and, once selected, the option checked with their total", async () => {
+    renderModal();
+    expect(await screen.findByText("Em · 120 BPM · 2 PDFs")).toBeTruthy();
+    expect(getSheetMusicSummary).toHaveBeenCalledWith(8);
+    expect(screen.queryByRole("checkbox", { name: /Also copy their sheet music/ })).toBeNull();
+
+    fireEvent.click(checkbox(/¿Dónde están/));
+    expect(screen.queryByRole("checkbox", { name: /Also copy their sheet music/ })).toBeNull();
+    fireEvent.click(checkbox(/Persiana Americana/));
+    fireEvent.click(checkbox(/Lamento boliviano/));
+    expect((checkbox(/Also copy their sheet music \(3 PDFs\)/) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("copies each new song's PDFs from its source, one song at a time, then one toast", async () => {
+    vi.mocked(copySheetMusicToSong).mockImplementation(async (source) =>
+      source === "a" ? { copied: 2, skipped: 0, failed: 0 } : { copied: 1, skipped: 0, failed: 0 }
+    );
+    const { onCopied } = renderModal();
+    await screen.findByText(/Persiana Americana/);
+    fireEvent.click(checkbox(/Persiana Americana/));
+    fireEvent.click(checkbox(/Lamento boliviano/));
+    fireEvent.click(checkbox(/¿Dónde están/));
+    fireEvent.click(screen.getByRole("button", { name: "Copy 3 songs" }));
+
+    expect(await screen.findByText("3 songs copied with 3 PDFs")).toBeTruthy();
+    // Sorted: ¿Dónde (n0, no PDFs), Lamento (n1), Persiana (n2).
+    expect(vi.mocked(copySheetMusicToSong).mock.calls).toEqual([
+      ["b", { songId: "n1", bandId: 7 }],
+      ["a", { songId: "n2", bandId: 7 }],
+    ]);
+    expect(onCopied).toHaveBeenCalled();
+  });
+
+  it("unchecked: only the songs", async () => {
+    renderModal();
+    await screen.findByText(/Persiana Americana/);
+    fireEvent.click(checkbox(/Persiana Americana/));
+    fireEvent.click(checkbox(/Also copy their sheet music/));
+    fireEvent.click(screen.getByRole("button", { name: "Copy 1 song" }));
+    expect(await screen.findByText("1 song copied")).toBeTruthy();
+    expect(copySheetMusicToSong).not.toHaveBeenCalled();
+  });
+
+  it("PDF failures keep the songs and are counted in a warning", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(copySheetMusicToSong).mockImplementation(async (source) => {
+      if (source === "b") throw new Error("boom");
+      return { copied: 1, skipped: 0, failed: 1 };
+    });
+    renderModal();
+    await screen.findByText(/Persiana Americana/);
+    fireEvent.click(checkbox(/Persiana Americana/));
+    fireEvent.click(checkbox(/Lamento boliviano/));
+    fireEvent.click(screen.getByRole("button", { name: "Copy 2 songs" }));
+    expect(
+      await screen.findByText("2 songs copied, but 2 of 3 PDFs couldn't be copied. Copy them from Edit Song.")
+    ).toBeTruthy();
+  });
+
+  it("a failed summary read only hides the option", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(getSheetMusicSummary).mockRejectedValue(new Error("offline"));
+    renderModal();
+    await screen.findByText(/Persiana Americana/);
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    fireEvent.click(checkbox(/Persiana Americana/));
+    expect(screen.queryByRole("checkbox", { name: /Also copy their sheet music/ })).toBeNull();
+    warn.mockRestore();
   });
 });

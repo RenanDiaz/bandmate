@@ -7,6 +7,7 @@ import {
   originalKeyOnEdit,
   originalKeyToSave,
   songCopyInput,
+  pairCopies,
   type CopyableSong,
   type SongFormFields,
 } from "../songCopy";
@@ -267,5 +268,26 @@ describe("copyGain (§2.13)", () => {
 
   it("a source with only a title and artist brings nothing", () => {
     expect(copyGain(emptyForm(), { title: "First Date", artist: "blink-182" })).toEqual({ adds: [], changes: [] });
+  });
+});
+
+describe("pairCopies (§2.16)", () => {
+  const song = (id: string, title: string) => ({ id, title });
+
+  it("pairs by position when the insert answers in order", () => {
+    const pairs = pairCopies([song("a", "Uno"), song("b", "Dos")], [song("x", "Uno"), song("y", "Dos")]);
+    expect(pairs.map(([s, c]) => `${s.id}>${c.id}`)).toEqual(["a>x", "b>y"]);
+  });
+
+  it("falls back to the title when the order differs, and handles repeated titles", () => {
+    const pairs = pairCopies(
+      [song("a", "Uno"), song("b", "Dos"), song("c", "Uno")],
+      [song("x", "Dos"), song("y", "Uno"), song("z", "Uno")]
+    );
+    expect(pairs.map(([s, c]) => `${s.id}>${c.id}`)).toEqual(["a>y", "b>x", "c>z"]);
+  });
+
+  it("leaves out a source with no created row", () => {
+    expect(pairCopies([song("a", "Uno"), song("b", "Dos")], [song("x", "Dos")]).map(([s]) => s.id)).toEqual(["b"]);
   });
 });

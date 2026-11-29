@@ -14,9 +14,14 @@ import {
   type SongMatchRow,
 } from "../../services/songsService";
 import { isPermissionDenied } from "../../services/permissionError";
+import {
+  copySheetMusicToSong,
+  getSheetMusicSummary,
+  type SheetMusicSummary,
+} from "../../services/songSheetMusicService";
 import { findDuplicateSong } from "../../utils/songMatch";
 import { normalizeForMatch } from "../../utils/sheetMusicNames";
-import { songCopyInput } from "../../utils/songCopy";
+import { pairCopies, songCopyInput } from "../../utils/songCopy";
 import { Select } from "../ui/Select";
 
 interface Props {
@@ -38,6 +43,8 @@ type SourceRead = { bandId: number; rows: SongMatchRow[] } | { bandId: number; e
  * Copy many songs from another of the user's bands at once
  * (docs/specs/copy-songs-between-bands.md, Phase 2): pick a band, check songs,
  * one insert. Songs already in the target are marked and start unchecked.
+ * With "Also copy their sheet music" (Phase 4, §2.16) each new song then gets
+ * its source's PDFs, one song at a time.
  */
 export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBands, targetSongs, onCopied }: Props) {
   const { t } = useTranslation();
@@ -55,6 +62,10 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  // PDF counts of the source band's songs; a failed read only hides the option.
+  const [summary, setSummary] = useState<{ bandId: number; bySong: SheetMusicSummary } | null>(null);
+  const [copyPdfs, setCopyPdfs] = useState(true);
+  const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     if (!isOpen || sourceId === null) return;
@@ -70,6 +81,23 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
       cancelled = true;
     };
   }, [isOpen, sourceId, reloadToken]);
+
+  useEffect(() => {
+    if (!isOpen || sourceId === null) return;
+    let cancelled = false;
+    getSheetMusicSummary(sourceId)
+      .then((bySong) => {
+        if (!cancelled) setSummary({ bandId: sourceId, bySong });
+      })
+      .catch((error) => {
+        console.warn("Could not load that band's sheet music:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, sourceId, reloadToken]);
+  const pdfCounts = summary?.bandId === sourceId ? summary.bySong : null;
+  const pdfsOf = (songId: string) => pdfCounts?.get(songId)?.count ?? 0;
 
   const current = read?.bandId === sourceId ? read : null;
   const loadFailed = current !== null && "error" in current;
@@ -97,12 +125,16 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
   const selectable = visibleRows.filter((row) => !row.alreadyHere).map((row) => row.song.id);
   const allSelected = selectable.length > 0 && selectable.every((id) => selected.has(id));
   const count = selected.size;
+  const selectedPdfs = [...selected].reduce((sum, id) => sum + pdfsOf(id), 0);
 
   const reset = () => {
     setPickedSourceId(null);
     setRead(null);
     setQuery("");
     setSelected(new Set());
+    setSummary(null);
+    setCopyPdfs(true);
+    setPdfProgress(null);
   };
 
   const close = () => {
@@ -129,17 +161,57 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
       return next;
     });
 
+  /** The PDFs of each copied song that has some, one song at a time; never throws. */
+  const copySheetMusicOf = async (sources: Song[], created: Song[]) => {
+    const withPdfs = sources.filter((song) => pdfsOf(song.id) > 0);
+    const pairs = pairCopies(sources, created).filter(([source]) => pdfsOf(source.id) > 0);
+    const paired = new Set(pairs.map(([source]) => source.id));
+    let copied = 0;
+    // A source whose new row didn't come back can't get its PDFs.
+    let failed = withPdfs.filter((song) => !paired.has(song.id)).reduce((sum, song) => sum + pdfsOf(song.id), 0);
+    setPdfProgress({ done: 0, total: pairs.length });
+    for (const [index, [source, copy]] of pairs.entries()) {
+      try {
+        const result = await copySheetMusicToSong(source.id, { songId: copy.id, bandId: targetBand.id });
+        copied += result.copied;
+        failed += result.failed;
+      } catch (error) {
+        console.error("Failed to copy sheet music:", error);
+        failed += pdfsOf(source.id);
+      }
+      setPdfProgress({ done: index + 1, total: pairs.length });
+    }
+    return { copied, failed };
+  };
+
   const copy = async () => {
     if (count === 0 || busy) return;
     setBusy(true);
     try {
       const full = await getSongsByIds([...selected]);
       if (full.length === 0) throw new Error("Selected songs not found");
-      const inputs = full
-        .sort((a, b) => normalizeForMatch(a.title).localeCompare(normalizeForMatch(b.title)))
-        .map((song) => songCopyInput(song, targetBand.id));
+      const sources = [...full].sort((a, b) => normalizeForMatch(a.title).localeCompare(normalizeForMatch(b.title)));
+      const inputs = sources.map((song) => songCopyInput(song, targetBand.id));
       const created = await createSongs(inputs);
-      toast.success(t("songs.copyFromBand.copied", { count: created.length || inputs.length }));
+      const songsText = t("songs.copyFromBand.copied", { count: created.length || inputs.length });
+      const withPdfs = copyPdfs ? sources.filter((song) => pdfsOf(song.id) > 0) : [];
+      if (withPdfs.length === 0) {
+        toast.success(songsText);
+      } else {
+        const { copied, failed } = await copySheetMusicOf(sources, created);
+        if (failed > 0) {
+          toast.warning(t("songs.copyFromBand.pdfsPartial", { songs: songsText, failed, total: copied + failed }));
+        } else if (copied > 0) {
+          toast.success(
+            t("songs.copyFromBand.copiedWithPdfs", {
+              count: created.length || inputs.length,
+              pdfs: t("songs.copy.pdfCount", { count: copied }),
+            })
+          );
+        } else {
+          toast.success(songsText);
+        }
+      }
       setBusy(false);
       reset();
       onCopied();
@@ -231,9 +303,13 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
                       />
                       <RowText>
                         <RowTitle>{song.artist ? `${song.title} — ${song.artist}` : song.title}</RowTitle>
-                        {(song.key || song.tempo) && (
+                        {(song.key || song.tempo || pdfsOf(song.id) > 0) && (
                           <RowMeta>
-                            {[song.key, song.tempo ? t("songs.copy.bpm", { tempo: song.tempo }) : null]
+                            {[
+                              song.key,
+                              song.tempo ? t("songs.copy.bpm", { tempo: song.tempo }) : null,
+                              pdfsOf(song.id) > 0 ? t("songs.copy.pdfCount", { count: pdfsOf(song.id) }) : null,
+                            ]
                               .filter(Boolean)
                               .join(" · ")}
                           </RowMeta>
@@ -249,13 +325,28 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
         )}
       </ModalBody>
       <ModalFooter>
+        {selectedPdfs > 0 && (
+          <PdfOption>
+            <input
+              type="checkbox"
+              checked={copyPdfs}
+              disabled={busy}
+              onChange={(e) => setCopyPdfs(e.target.checked)}
+            />
+            <i className="bi bi-file-earmark-music" aria-hidden="true" />
+            {t("songs.copyFromBand.alsoCopySheetMusic", { count: selectedPdfs })}
+          </PdfOption>
+        )}
         <SecondaryButton type="button" onClick={close} disabled={busy}>
           {t("common.cancel")}
         </SecondaryButton>
         <PrimaryButton type="button" onClick={copy} disabled={busy || count === 0}>
           {busy ? (
             <>
-              <Spinner size="sm" /> {t("songs.copyFromBand.copying")}
+              <Spinner size="sm" />{" "}
+              {pdfProgress
+                ? t("songs.copyFromBand.copyingSheetMusic", { done: pdfProgress.done, total: pdfProgress.total })
+                : t("songs.copyFromBand.copying")}
             </>
           ) : (
             <>
@@ -268,6 +359,25 @@ export function CopySongsFromBandModal({ isOpen, onClose, targetBand, sourceBand
     </Modal>
   );
 }
+
+const PdfOption = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  /* Its own line, so Cancel and Copy stay together on a phone. */
+  flex: 1 0 100%;
+  margin: 0 0 ${theme.space[1]};
+  font-size: ${theme.fontSizes.bodySm};
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: ${theme.colors.brand.primary};
+  }
+`;
 
 const Intro = styled.p`
   color: var(--color-text-secondary);
