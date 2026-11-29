@@ -587,6 +587,7 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
           <SheetMusicUpload
             songId={song.id}
             bandId={song.band_id}
+            songTitle={song.title}
           />
 
           <FormActions>
