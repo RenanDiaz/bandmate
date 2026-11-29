@@ -1,6 +1,6 @@
 # Spec: Sheet music management
 
-> **Status:** Phase 1 in progress (PR 1.1 implemented) · **Created:** 2026-11-28 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phase 2 not started · **Created:** 2026-11-28 · **Owner:** Renán Díaz
 > **Origin:** "Me gustaría poder gestionar más fácilmente los PDFs de las
 > canciones … para las canciones de una banda".
 > **Scope:** see which songs have sheet music (and which lack your
@@ -160,10 +160,13 @@
     `getSheetMusicSummary(bandId)`. Refused writes throw `PermissionError`
     (a filtered row, PGRST116, counts as refused). `trimPageTimings` is in
     `src/utils/pageTimings.ts`, `countPdfPages` in `src/lib/pdfPageCount.ts`.
-- **Utils:** `songFilters.ts` gets a `sheetMusic` filter field and an
-  optional `"missingInstrument"` flag; predicates receive a context `{
-  sheetMusic: Map | null, instrument: string | null }` and the field is
-  skipped when `sheetMusic` is `null`. Pure, unit-tested.
+- **Utils:** `songFilters.ts` gets a separate `SheetMusicFilter` (`{
+  sheetMusic: FilterState, missingInstrument }`, so the existing
+  `FilterOptions` stays as it is) and `filterBySheetMusic(songs, filter, {
+  summary, instrument })`, which `processSongs` takes as an optional last
+  argument: nothing is filtered without a summary, `missingInstrument` is
+  ignored without an instrument. `summarizeSheetMusic(rows)` groups the
+  summary rows. Pure, unit-tested.
 - **UI:**
   - `SongList` row: PDF badge (`bi-file-earmark-music` + count), hidden
     when 0 or no summary.
