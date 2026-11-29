@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   copiedKeyOf,
+  copyGain,
   editedKeyOf,
   fillFormFromSong,
   originalKeyOnEdit,
@@ -230,5 +231,41 @@ describe("editedKeyOf / originalKeyOnEdit (Phase 3)", () => {
     expect(originalKeyOnEdit({ key: "Am", originalKey: null }, "Am")).toBeNull();
     expect(originalKeyOnEdit({ key: "Bm", originalKey: "Am" }, "C")).toBeUndefined();
     expect(originalKeyOnEdit(null, "Bm")).toBeUndefined();
+  });
+});
+
+describe("copyGain (§2.13)", () => {
+  it("everything the source has is an add on an empty form; title and artist never count", () => {
+    expect(copyGain({ ...emptyForm(), title: "x", artist: "y" }, source)).toEqual({
+      adds: [
+        "album",
+        "albumArt",
+        "releaseDate",
+        "spotifyUrl",
+        "lyrics",
+        "chords",
+        "key",
+        "tempo",
+        "duration",
+        "timeSignature",
+        "popularity",
+        "energy",
+        "danceability",
+        "tags",
+        "language",
+        "country",
+      ],
+      changes: [],
+    });
+  });
+
+  it("splits blank fields (adds) from different values (changes); equal values count as neither", () => {
+    const form = { ...emptyForm(), key: "Am", lyrics: "Oye como va…", tempo: "118" };
+    const gain = copyGain(form, { title: "Oye", chords: "[Am7]", key: "Bm", lyrics: "Oye como va…", tempo: 120 });
+    expect(gain).toEqual({ adds: ["chords"], changes: ["key", "tempo"] });
+  });
+
+  it("a source with only a title and artist brings nothing", () => {
+    expect(copyGain(emptyForm(), { title: "First Date", artist: "blink-182" })).toEqual({ adds: [], changes: [] });
   });
 });

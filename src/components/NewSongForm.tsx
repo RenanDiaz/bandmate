@@ -59,8 +59,7 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
   // Copy from your other bands (docs/specs/copy-songs-between-bands.md).
   const { suggestions, loadingId: loadingCopyId, loadSource } = useOtherBandsSongMatches({
     bandId,
-    title: formData.title,
-    artist: formData.artist,
+    form: formData,
     enabled: isExpanded,
   });
   const [copiedFrom, setCopiedFrom] = useState<CopiedFrom | null>(null);

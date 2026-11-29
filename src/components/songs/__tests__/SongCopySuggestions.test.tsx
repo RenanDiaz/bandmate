@@ -19,7 +19,7 @@ const suggestion = (patch: Partial<CopySuggestion> = {}): CopySuggestion => ({
   artist: "Santana",
   key: "Am",
   tempo: 120,
-  carries: { lyrics: true, chords: true },
+  gain: { adds: ["chords", "lyrics"], changes: [] },
   ...patch,
 });
 
@@ -45,32 +45,51 @@ describe("SongCopySuggestions", () => {
     expect(render()).toBe("");
   });
 
-  it("lists each suggestion with band, key, BPM, what it carries and Use", () => {
+  it("lists each suggestion with band, key, BPM, what it adds (most useful first) and Use", () => {
     const html = render({ suggestions: [suggestion()] });
     expect(text(html)).toContain("In your other bands");
-    expect(text(html)).toContain("Oye Como Va — Santana Los Lunes · Am · 120 BPM · lyrics · chords Use");
+    expect(text(html)).toContain("Oye Como Va — Santana Los Lunes · Am · 120 BPM Adds lyrics, chords Use");
     expect(html).toContain('aria-label="Fill the form with Oye Como Va from Los Lunes"');
   });
 
-  it("omits what the row lacks or hasn't loaded", () => {
+  it("shows what it changes, and at most four fields plus a count", () => {
     const html = text(
-      render({ suggestions: [suggestion({ artist: null, key: null, tempo: null, carries: null })] })
+      render({
+        suggestions: [
+          suggestion({
+            gain: { adds: ["tempo", "album", "duration", "chords", "country", "tags"], changes: ["key"] },
+          }),
+        ],
+      })
     );
-    expect(html).toContain("Oye Como Va Los Lunes Use");
-    expect(html).not.toContain("lyrics");
-
-    const onlyLyrics = text(render({ suggestions: [suggestion({ carries: { lyrics: true, chords: false } })] }));
-    expect(onlyLyrics).toContain("· lyrics Use");
-    expect(onlyLyrics).not.toContain("chords");
+    expect(html).toContain("Adds chords, tempo, duration, tags, 2 more · Changes key");
   });
 
-  it("shows the used suggestion as copied, with the hint", () => {
-    const html = text(
-      render({ suggestions: [suggestion(), suggestion({ id: "s2", bandName: "Otra" })], copiedId: "s1", copiedBandName: "Los Lunes" })
+  it("hides suggestions that haven't loaded or bring nothing (§2.13)", () => {
+    expect(render({ suggestions: [suggestion({ gain: null })] })).toBe("");
+    expect(render({ suggestions: [suggestion({ gain: { adds: [], changes: [] } })] })).toBe("");
+    const one = text(
+      render({
+        suggestions: [suggestion({ gain: { adds: [], changes: [] } }), suggestion({ id: "s2", bandName: "Otra" })],
+      })
     );
-    expect(html).toContain("chords Copied");
-    expect(html).toContain("Otra · Am · 120 BPM · lyrics · chords Use");
-    expect(html).toContain("Filled from Los Lunes. Line timings, sheet music and the backing-track setting aren't copied.");
+    expect(one).toContain("Otra");
+    expect(one).not.toContain("Los Lunes");
+  });
+
+  it("keeps the suggestion just used in the add form, shown as copied, with the hint", () => {
+    const html = text(
+      render({
+        suggestions: [suggestion({ gain: { adds: [], changes: [] } }), suggestion({ id: "s2", bandName: "Otra" })],
+        copiedId: "s1",
+        copiedBandName: "Los Lunes",
+      })
+    );
+    expect(html).toContain("Oye Como Va — Santana Los Lunes · Am · 120 BPM Copied");
+    expect(html).toContain("Otra · Am · 120 BPM Adds lyrics, chords Use");
+    expect(html).toContain(
+      "Filled from Los Lunes. Line timings, sheet music and the backing-track setting aren't copied."
+    );
   });
 
   it("keeps the hint after the suggestions are gone", () => {
@@ -81,6 +100,32 @@ describe("SongCopySuggestions", () => {
     const loading = render({ suggestions: [suggestion(), suggestion({ id: "s2" })], loadingId: "s1" });
     expect(loading.match(/disabled=""/g)).toHaveLength(2);
     expect(render({ suggestions: [suggestion()], disabled: true })).toContain('disabled=""');
+  });
+
+  it("edit mode: Fill empty fields only when there is something to add", () => {
+    const withAdds = render({ mode: "edit", suggestions: [suggestion()] });
+    expect(text(withAdds)).toContain("Fill empty fields Replace all");
+    expect(withAdds.match(/disabled=""/g)).toBeNull();
+
+    const onlyChanges = render({
+      mode: "edit",
+      suggestions: [suggestion({ gain: { adds: [], changes: ["chords"] } })],
+    });
+    expect(text(onlyChanges)).toContain("Changes chords Fill empty fields Replace all");
+    expect(onlyChanges.match(/disabled=""/g)).toHaveLength(1);
+  });
+
+  it("edit mode drops a used suggestion that has nothing left to bring", () => {
+    const html = text(
+      render({
+        mode: "edit",
+        suggestions: [suggestion({ gain: { adds: [], changes: [] } })],
+        copiedId: "s1",
+        copiedBandName: "Los Lunes",
+      })
+    );
+    expect(html).not.toContain("In your other bands");
+    expect(html).toContain("Filled from Los Lunes. Nothing changes until you save");
   });
 
   it("warns about a duplicate in this band", () => {

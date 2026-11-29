@@ -75,7 +75,8 @@ describe("EditSongModal — fill from your other bands (Phase 3)", () => {
     renderModal();
     expect(await screen.findByText("In your other bands")).toBeTruthy();
     expect(getSongsForBands).toHaveBeenCalledWith([8]);
-    await screen.findByText(/· chords/);
+    await screen.findByText("Adds chords, tempo, time signature, album, 1 more");
+    expect(screen.getByText("Changes lyrics, key")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Fill this song's empty fields from Band A" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Replace this song's fields with Band A's" })).toBeTruthy();
   });
@@ -148,12 +149,23 @@ describe("EditSongModal — fill from your other bands (Phase 3)", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("a source that can't be loaded toasts and changes nothing", async () => {
-    vi.mocked(getSongsByIds).mockResolvedValue([]);
+  it("a version with nothing to add or change isn't shown (First Date, §2.13)", async () => {
+    vi.mocked(getSongsByIds).mockResolvedValue([
+      { ...sourceSong, lyrics: undefined, chords: undefined, key: undefined, original_key: undefined, tempo: undefined, album: undefined, spotify_url: undefined, time_signature: undefined },
+    ]);
+    renderModal();
+    await waitFor(() => expect(getSongsByIds).toHaveBeenCalled());
+    expect(screen.queryByText("In your other bands")).toBeNull();
+  });
+
+  it("after Fill empty fields only the changes are left: Fill is disabled, Replace all stays", async () => {
     renderModal();
     fireEvent.click(await screen.findByRole("button", { name: /Fill this song's empty fields/ }));
-    expect(await screen.findByText("Couldn't load that song. Try again.")).toBeTruthy();
-    expect(field(/^Chords/).value).toBe("");
+    await waitFor(() => expect(field(/^Chords/).value).toBe("[Bm7] [E9]"));
+    expect(screen.getByText("Changes lyrics, key")).toBeTruthy();
+    expect(screen.queryByText(/^Adds/)).toBeNull();
+    expect((screen.getByRole("button", { name: /Fill this song's empty fields/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Replace this song's fields/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("with one band: no read, no panel", async () => {
