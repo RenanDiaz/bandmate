@@ -75,7 +75,7 @@ describe("NewSongForm — copy from your other bands", () => {
     expect(getSongsByIds).toHaveBeenCalledWith(["src-1"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Fill the form with Oye Como Va from Los Lunes" }));
-    expect(screen.getByText("Copied")).toBeTruthy();
+    expect(await screen.findByText("Copied")).toBeTruthy();
     expect(screen.getByText(/Filled from Los Lunes\./)).toBeTruthy();
     expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Oye Como Va");
     expect((screen.getByLabelText(/^Lyrics/) as HTMLTextAreaElement).value).toBe("Oye como va, mi ritmo");

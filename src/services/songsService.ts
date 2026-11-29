@@ -180,6 +180,8 @@ export interface UpdateSongInput {
   lyrics?: string;
   chords?: string;
   key?: string;
+  /** The key before a transposition; null clears it (a copy from an untransposed song). */
+  original_key?: string | null;
   tempo?: number;
   duration?: number;
   time_signature?: number;

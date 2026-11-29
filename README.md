@@ -26,7 +26,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 **Songs**
 - Song library with key, tempo, lyrics, chords and popularity
 - Metadata enrichment from Spotify / MusicBrainz, lyrics lookup
-- Adding a song you already have in another of your bands offers to copy it (lyrics, chords, key, tempo…), and the form warns when the band already has a song with that title; Copy from another band copies many songs at once, marking the ones the band already has
+- Adding a song you already have in another of your bands offers to copy it (lyrics, chords, key, tempo…), and the form warns when the band already has a song with that title; Copy from another band copies many songs at once, marking the ones the band already has; editing a song offers to fill its empty fields (or replace them) from another of your bands, keeping it in its setlists
 - Transposition, sheet music PDFs (several at once with the name and instrument suggested from the file name, drag-and-drop order, rename, change instrument or replace the file keeping its timings, per-musician default in performance mode); the song library shows each song's PDF count and filters by sheet music, including songs missing your instrument; Import sheet music adds a whole folder of PDFs, matching each file to its song by title for you to review, and lyric/page timing sync
 - Country and language picked from localised lists (stored as ISO codes)
 - CSV import and a printable songbook
@@ -215,7 +215,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/member-sign-in-help.md](docs/specs/member-sign-in-help.md) — spec (implemented): email a member how to sign in
 - [docs/specs/member-names.md](docs/specs/member-names.md) — spec (implemented, validation pending): member names and per-band nicknames
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) — spec (implemented, validation pending): sheet music management (library badges and filters, edit and replace a PDF, multi-upload, band import matched by title)
-- [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy)
+- [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy, fill an existing song)
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard
 - [docs/specs/band-push-notifications.md](docs/specs/band-push-notifications.md) — spec (implemented and validated): band push notifications for new shows, rehearsals and setlists, moved / cancelled shows and rehearsals, and band invitations

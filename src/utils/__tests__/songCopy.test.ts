@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   copiedKeyOf,
+  editedKeyOf,
   fillFormFromSong,
+  originalKeyOnEdit,
   originalKeyToSave,
   songCopyInput,
   type CopyableSong,
@@ -177,5 +179,56 @@ describe("songCopyInput", () => {
     expect(input).not.toHaveProperty("timing_data");
     expect(input).not.toHaveProperty("id");
     expect(input.band_id).toBe(7);
+  });
+});
+
+describe("fillFormFromSong — only empty fields (edit modal, Phase 3)", () => {
+  it("fills blank fields and keeps every field the form has", () => {
+    const form = { ...emptyForm(), title: "Oye como va", key: "Am", lyrics: "mine", tempo: "118", tags: "  " };
+    const filled = fillFormFromSong(form, source, { onlyEmpty: true });
+    expect(filled.title).toBe("Oye como va");
+    expect(filled.key).toBe("Am");
+    expect(filled.lyrics).toBe("mine");
+    expect(filled.tempo).toBe("118");
+    expect(filled.chords).toBe("[Am7] [D9]");
+    expect(filled.duration).toBe("260");
+    expect(filled.tags).toBe("latin, opener");
+    expect(filled.album).toBe("Abraxas");
+    expect(filled.hasBackingTracks).toBe(true);
+  });
+
+  it("leaves a blank field blank when the source has none", () => {
+    const filled = fillFormFromSong(emptyForm(), { ...source, chords: undefined }, { onlyEmpty: true });
+    expect(filled.chords).toBe("");
+  });
+});
+
+describe("fillFormFromSong — language and country", () => {
+  it("canonicalises known codes and keeps legacy free text", () => {
+    const filled = fillFormFromSong(emptyForm(), { ...source, language: "ES", country: "Panamá" });
+    expect(filled.language).toBe("es");
+    expect(filled.country).toBe("Panamá");
+  });
+});
+
+describe("editedKeyOf / originalKeyOnEdit (Phase 3)", () => {
+  it("a transposed source brings its original key", () => {
+    expect(editedKeyOf(source)).toEqual({ key: "Bm", originalKey: "Am" });
+  });
+
+  it("an untransposed source clears the original key", () => {
+    expect(editedKeyOf({ key: "Am", original_key: "Am" })).toEqual({ key: "Am", originalKey: null });
+    expect(editedKeyOf({ key: "Am", original_key: undefined })).toEqual({ key: "Am", originalKey: null });
+  });
+
+  it("is null without a key", () => {
+    expect(editedKeyOf({ key: undefined, original_key: "Am" })).toBeNull();
+  });
+
+  it("saves the pair while the key is the copied one, leaves it otherwise", () => {
+    expect(originalKeyOnEdit({ key: "Bm", originalKey: "Am" }, " Bm ")).toBe("Am");
+    expect(originalKeyOnEdit({ key: "Am", originalKey: null }, "Am")).toBeNull();
+    expect(originalKeyOnEdit({ key: "Bm", originalKey: "Am" }, "C")).toBeUndefined();
+    expect(originalKeyOnEdit(null, "Bm")).toBeUndefined();
   });
 });

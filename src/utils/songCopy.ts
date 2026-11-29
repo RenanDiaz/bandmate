@@ -1,4 +1,5 @@
 import type { CreateSongInput, Song } from "../services/songsService";
+import { toSelectValue } from "../lib/isoCodes";
 
 /**
  * What a song copied from another of the user's bands brings into the
@@ -59,34 +60,49 @@ export type CopyableSong = Pick<
 const text = (value: string | null | undefined) => (value && value.trim() ? value : null);
 const num = (value: number | null | undefined) => (value === null || value === undefined ? null : String(value));
 
+/** Each form field and how to read it from a song (null = the song has none). */
+const FIELDS: ReadonlyArray<[keyof SongFormFields, (song: CopyableSong) => string | null]> = [
+  ["title", (s) => text(s.title)],
+  ["artist", (s) => text(s.artist)],
+  ["album", (s) => text(s.album)],
+  ["albumArt", (s) => text(s.album_art)],
+  ["releaseDate", (s) => text(s.release_date)],
+  ["spotifyUrl", (s) => text(s.spotify_url)],
+  ["lyrics", (s) => text(s.lyrics)],
+  ["chords", (s) => text(s.chords)],
+  ["key", (s) => text(s.key)],
+  ["tempo", (s) => num(s.tempo)],
+  ["duration", (s) => num(s.duration)],
+  ["timeSignature", (s) => num(s.time_signature)],
+  ["popularity", (s) => num(s.popularity)],
+  ["energy", (s) => num(s.energy)],
+  ["danceability", (s) => num(s.danceability)],
+  ["tags", (s) => text(s.tags?.filter((tag) => tag.trim()).join(", "))],
+  // The selects hold the canonical code; a legacy free-text value stays as is.
+  ["language", (s) => text(toSelectValue("language", s.language))],
+  ["country", (s) => text(toSelectValue("region", s.country))],
+];
+
 /**
  * The form with the song's values. A field the song leaves empty keeps what
  * the form had; every other field of the form (the backing-track checkbox)
- * is left alone.
+ * is left alone. `onlyEmpty` (the edit modal's **Fill empty fields**, §2.11)
+ * fills only the fields the form has blank; without it every field the song
+ * has replaces the form's (**Use** / **Replace all**).
  */
-export function fillFormFromSong<F extends SongFormFields>(form: F, song: CopyableSong): F {
-  const tags = song.tags?.filter((tag) => tag.trim()).join(", ");
-  return {
-    ...form,
-    title: text(song.title) ?? form.title,
-    artist: text(song.artist) ?? form.artist,
-    album: text(song.album) ?? form.album,
-    albumArt: text(song.album_art) ?? form.albumArt,
-    releaseDate: text(song.release_date) ?? form.releaseDate,
-    spotifyUrl: text(song.spotify_url) ?? form.spotifyUrl,
-    lyrics: text(song.lyrics) ?? form.lyrics,
-    chords: text(song.chords) ?? form.chords,
-    key: text(song.key) ?? form.key,
-    tempo: num(song.tempo) ?? form.tempo,
-    duration: num(song.duration) ?? form.duration,
-    timeSignature: num(song.time_signature) ?? form.timeSignature,
-    popularity: num(song.popularity) ?? form.popularity,
-    energy: num(song.energy) ?? form.energy,
-    danceability: num(song.danceability) ?? form.danceability,
-    tags: text(tags) ?? form.tags,
-    language: text(song.language) ?? form.language,
-    country: text(song.country) ?? form.country,
-  };
+export function fillFormFromSong<F extends SongFormFields>(
+  form: F,
+  song: CopyableSong,
+  { onlyEmpty = false }: { onlyEmpty?: boolean } = {}
+): F {
+  const next: F = { ...form };
+  for (const [field, read] of FIELDS) {
+    const value = read(song);
+    if (value === null) continue;
+    if (onlyEmpty && form[field].trim() !== "") continue;
+    next[field] = value as F[typeof field];
+  }
+  return next;
 }
 
 /** What the form remembers of a copy to save `original_key` (§2.5). */
@@ -147,4 +163,32 @@ export function songCopyInput(song: CopyableSong, bandId: number): CreateSongInp
     language: optionalText(song.language),
     country: optionalText(song.country),
   };
+}
+
+/**
+ * The edit modal's memory of a copy that changed the key field (§2.12):
+ * the key it brought and the `original_key` that goes with it (`null` when
+ * the source wasn't transposed: saving clears the song's).
+ */
+export interface EditedKey {
+  key: string;
+  originalKey: string | null;
+}
+
+/** The key pair a copy of `song` brings into the edit modal, or null without a key. */
+export function editedKeyOf(song: Pick<Song, "key" | "original_key">): EditedKey | null {
+  const key = text(song.key);
+  if (!key) return null;
+  return { key, originalKey: copiedKeyOf(song)?.originalKey ?? null };
+}
+
+/**
+ * The `original_key` the edit modal saves: the copy's (a string, or null to
+ * clear it) while the key field still holds the copied key; `undefined`
+ * (leave the column as it is) when no copy changed the key or the key was
+ * changed by hand afterwards.
+ */
+export function originalKeyOnEdit(edited: EditedKey | null, formKey: string): string | null | undefined {
+  if (!edited || formKey.trim() !== edited.key) return undefined;
+  return edited.originalKey;
 }
