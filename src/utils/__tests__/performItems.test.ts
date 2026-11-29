@@ -35,3 +35,19 @@ describe("indexAfterItemsChange (§8.2: keep the current item by identity)", () 
     expect(indexAfterItemsChange(before, 4, [...before])).toBe(4);
   });
 });
+
+describe("indexAfterItemsChange with medleys (setlist-medleys AC6)", () => {
+  const m = (songId: string, medleyId: string): SetlistItem => ({ type: "song", song_id: songId, position: 0, medley: { id: medleyId } });
+
+  it("grouping or ungrouping songs mid-show keeps the current song and its flat index", () => {
+    const grouped = [s("a"), brk("b1"), m("c", "x"), m("d", "x"), s("e")];
+    expect(indexAfterItemsChange(before, 3, grouped)).toBe(3);
+    expect(indexAfterItemsChange(grouped, 3, before)).toBe(3);
+  });
+
+  it("follows a medley member when the whole block moves", () => {
+    const grouped = [s("a"), brk("b1"), m("c", "x"), m("d", "x"), s("e")];
+    const moved = [m("c", "x"), m("d", "x"), s("a"), brk("b1"), s("e")];
+    expect(indexAfterItemsChange(grouped, 3, moved)).toBe(1);
+  });
+});

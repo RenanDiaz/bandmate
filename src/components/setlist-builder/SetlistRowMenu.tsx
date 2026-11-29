@@ -6,6 +6,15 @@ import styled from "styled-components";
 import { theme } from "../../theme";
 import { MOVE_TARGETS, canMove, type MoveTarget } from "../../utils/setlistMove";
 
+/** An extra entry of the menu (medleys: Join with next song, Rename, …). */
+export interface RowMenuAction {
+  key: string;
+  icon: string;
+  label: string;
+  onSelect: () => void;
+  disabled?: boolean;
+}
+
 interface SetlistRowMenuProps {
   index: number;
   count: number;
@@ -14,6 +23,14 @@ interface SetlistRowMenuProps {
   onMove: (target: MoveTarget) => void;
   /** Editor only; the reorder views have no Remove. */
   onRemove?: () => void;
+  /** Replaces "Remove" (e.g. "Remove medley"). */
+  removeLabel?: string;
+  /** False hides Move up / down / to top / to bottom (medley members move inside their medley). */
+  showMoves?: boolean;
+  /** Entries after the moves, before Remove. */
+  actions?: RowMenuAction[];
+  /** Replaces the trigger's accessible name. */
+  menuLabel?: string;
 }
 
 const MOVE_ICONS: Record<MoveTarget, string> = {
@@ -23,7 +40,7 @@ const MOVE_ICONS: Record<MoveTarget, string> = {
   bottom: "bi-chevron-bar-down",
 };
 
-const MENU_WIDTH = 200;
+const MENU_WIDTH = 232;
 const GAP = 4;
 
 /**
@@ -34,7 +51,17 @@ const GAP = 4;
  * sidebars do not clip it; it closes on scroll, resize, Escape or a press
  * outside.
  */
-export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({ index, count, itemLabel, onMove, onRemove }) => {
+export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({
+  index,
+  count,
+  itemLabel,
+  onMove,
+  onRemove,
+  removeLabel,
+  showMoves = true,
+  actions = [],
+  menuLabel,
+}) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -108,6 +135,8 @@ export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({ index, count, itemLabe
     buttons[(next + buttons.length) % buttons.length]?.focus();
   };
 
+  const label = menuLabel ?? t("setlists.rowMenu.label", { item: itemLabel });
+
   // Rows can be clickable (performance mode) or sit inside other handlers.
   const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -119,8 +148,8 @@ export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({ index, count, itemLabe
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={t("setlists.rowMenu.label", { item: itemLabel })}
-        title={t("setlists.rowMenu.label", { item: itemLabel })}
+        aria-label={label}
+        title={label}
         onClick={(event) => {
           stop(event);
           if (open) close(false);
@@ -136,13 +165,13 @@ export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({ index, count, itemLabe
             ref={menuRef}
             id={menuId}
             role="menu"
-            aria-label={t("setlists.rowMenu.label", { item: itemLabel })}
+            aria-label={label}
             style={position ?? { top: 0, left: 0, visibility: "hidden" }}
             onKeyDown={onMenuKeyDown}
             onClick={stop}
             onMouseDown={stop}
           >
-            {MOVE_TARGETS.map((target) => (
+            {showMoves && MOVE_TARGETS.map((target) => (
               <MenuItem
                 key={target}
                 type="button"
@@ -154,12 +183,29 @@ export const SetlistRowMenu: FC<SetlistRowMenuProps> = ({ index, count, itemLabe
                 {t(`setlists.rowMenu.${target}`)}
               </MenuItem>
             ))}
+            {actions.length > 0 && (
+              <>
+                {showMoves && <Divider role="separator" />}
+                {actions.map((action) => (
+                  <MenuItem
+                    key={action.key}
+                    type="button"
+                    role="menuitem"
+                    disabled={action.disabled}
+                    onClick={() => choose(action.onSelect)}
+                  >
+                    <i className={`bi ${action.icon}`} aria-hidden="true"></i>
+                    {action.label}
+                  </MenuItem>
+                ))}
+              </>
+            )}
             {onRemove && (
               <>
-                <Divider role="separator" />
+                {(showMoves || actions.length > 0) && <Divider role="separator" />}
                 <MenuItem type="button" role="menuitem" $danger onClick={() => choose(onRemove)}>
                   <i className="bi bi-trash" aria-hidden="true"></i>
-                  {t("setlists.rowMenu.remove")}
+                  {removeLabel ?? t("setlists.rowMenu.remove")}
                 </MenuItem>
               </>
             )}

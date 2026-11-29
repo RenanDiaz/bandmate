@@ -1,6 +1,6 @@
 # Spec: Medleys in setlists
 
-> **Status:** draft · **Created:** 2026-09-27 · **Revised:** 2026-11-29
+> **Status:** implemented (PR 1.1), manual validation pending · **Created:** 2026-09-27 · **Revised:** 2026-11-29
 > (checked against the code after the setlist builder, show clock and
 > song performance shipped; see §11) · **Owner:** Renán Díaz
 > **Origin:** "que se puedan armar medleys, juntando varias canciones como
@@ -244,10 +244,11 @@ regrouped order.
 export function isMedleyMember(item: SetlistItem): item is SetlistSongItem & { medley: SetlistMedleyRef };
 
 /** Enforce §1 #3–#5: members consecutive (first run kept, the rest lose the field),
- *  ≥ 2 members (singletons lose the field), labels copied from the first member,
- *  positions reindexed. Idempotent, and returns the input array itself when
- *  nothing changed (it runs on every read, snapshot refreshes on stage included).
- *  Called by normalizeSetlistItems and before every save. */
+ *  ≥ 2 members (singletons lose the field), labels copied from the first member
+ *  (blank → none). Never moves an item. Idempotent, and returns the input array
+ *  itself when nothing changed (it runs on every read, snapshot refreshes on
+ *  stage included). Called by normalizeSetlistItems, createSetlist and
+ *  updateSetlist (so every save path, detail and performance reorder included). */
 export function normalizeMedleys(items: SetlistItem[]): SetlistItem[];
 
 // src/utils/setlistGroups.ts  (pure)
@@ -259,7 +260,9 @@ export type SetlistGroup =
  *  `index` / `firstIndex` are positions in the flat list (perform mode's currentIndex). */
 export function groupSetlistItems(items: SetlistItem[]): SetlistGroup[];
 
-/** "Medley: Beatles" or "A → B → C" (titles resolved through songsById; missing → skipped). */
+/** "A → B → C" (titles resolved through songsById; missing → skipped). */
+export function medleyMemberTitles(group: Extract<SetlistGroup, { kind: "medley" }>, songsById: ReadonlyMap<string, Song>): string;
+/** "Medley: Beatles" or medleyMemberTitles. */
 export function medleyTitle(group: Extract<SetlistGroup, { kind: "medley" }>, songsById: ReadonlyMap<string, Song>, t: Translate): string;
 
 /** Position of `index` inside its medley, 1-based, and the size; undefined when not a member. */
@@ -273,8 +276,9 @@ export function joinWithNext(items: SetlistItem[], index: number): { items: Setl
 /** The member at `index` leaves its medley and goes right after its last member.
  *  `dissolved` when the medley had two members. */
 export function leaveMedley(items: SetlistItem[], index: number): { items: SetlistItem[]; dissolved: boolean };
-/** Append `songIds` (selection order) as one new medley at the end (picker's "Add as medley"). */
-export function appendMedley(items: SetlistItem[], songIds: string[], label?: string): { items: SetlistItem[]; medleyId: string };
+/** Append `songIds` (selection order, songs already present skipped) as one new medley
+ *  at the end (picker's "Add as medley"); fewer than two new songs → plain songs, null id. */
+export function appendMedley(items: SetlistItem[], songIds: string[], label?: string): { items: SetlistItem[]; medleyId: string | null };
 export function ungroupMedley(items: SetlistItem[], medleyId: string): SetlistItem[];
 export function renameMedley(items: SetlistItem[], medleyId: string, label: string | undefined): SetlistItem[];
 /** Remove every member of the medley. */
@@ -284,12 +288,16 @@ export function removeMedley(items: SetlistItem[], medleyId: string): SetlistIte
  *  and a drag to another group's slot. */
 export function moveMedley(items: SetlistItem[], medleyId: string, target: MoveTarget): SetlistItem[];
 export function moveGroup(items: SetlistItem[], activeSortableId: string, overSortableId: string): SetlistItem[];
+/** Any group (a medley or a plain item) moved with the row menu's targets; and its bounds. */
+export function moveGroupTo(items: SetlistItem[], sortableId: string, target: MoveTarget): SetlistItem[];
+export function canMoveGroup(items: SetlistItem[], sortableId: string, target: MoveTarget): boolean;
 /** A member one step up or down inside its medley; unchanged at the ends. */
 export function moveWithinMedley(items: SetlistItem[], index: number, direction: "up" | "down"): SetlistItem[];
 
 /** Sortable ids: `medley:<id>` for a medley block, getSetlistItemKey for any other item. */
 export function medleySortableId(medleyId: string): string;
 export function groupSortableId(group: SetlistGroup): string;
+export function medleyIdFromSortableId(sortableId: string): string | null;
 /** Flat index for a sortable id (a medley → its first member); -1 when unknown. */
 export function indexOfSortableId(items: SetlistItem[], sortableId: string): number;
 
@@ -472,6 +480,16 @@ and the phase is validated once both merge.
 
 ## 11. Changelog
 
+- **2026-11-29 — PR 1.1 implemented.** Built as specified, with these
+  precisions: `normalizeMedleys` never reindexes or moves items and also runs
+  inside `createSetlist` / `updateSetlist`; the row menu of **every** row
+  moves groups (`moveGroupTo`), not only the medley header, so a plain song
+  never lands inside a medley; the detail and offline detail number a
+  medley's members `4.1`, `4.2`; in the text export, the `stage` layout prints
+  members' notes as `Title: note` under the medley, and `technical` names an
+  unnamed medley "Medley" on its line (the members follow as rows); the
+  performance sidebar's first member carries the medley's name as a caption
+  (indent only, no header row).
 - **2026-11-29 — review against the code.** Creating a medley moved from
   a row selection (the builder's checkbox is the picker's, the setlist
   rows have none) to ⋮ **Join with next song** / **Leave medley**; the

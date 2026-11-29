@@ -1,5 +1,5 @@
-import type { FC, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import type { FC, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "../hooks/useLatest";
 import { useParams, useNavigate } from "react-router-dom";
 import { Container, Spinner, Modal, ModalHeader, ModalBody, ModalFooter, FormGroup, Label, Input } from "reactstrap";
@@ -12,7 +12,6 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   useSortable,
   verticalListSortingStrategy,
@@ -31,6 +30,8 @@ import {
   isNoteItem,
   getSetlistItemKey,
   generateSetlistItemId,
+  normalizeMedleys,
+  isMedleyMember,
 } from "../services/setlistsService";
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
@@ -48,8 +49,31 @@ import { isPermissionDenied } from "../services/permissionError";
 import { canEditContent } from "../services/bandMembersService";
 import { useInputCapabilities } from "../hooks/useInputCapabilities";
 import { useSortableSensors } from "../hooks/useSortableSensors";
-import { moveItem, type MoveTarget } from "../utils/setlistMove";
-import { SetlistRowMenu } from "./setlist-builder/SetlistRowMenu";
+import type { MoveTarget } from "../utils/setlistMove";
+import { SetlistRowMenu, type RowMenuAction } from "./setlist-builder/SetlistRowMenu";
+import { MedleyFrame } from "./setlist/MedleyFrame";
+import {
+  appendMedley,
+  canJoinWithNext,
+  groupSetlistItems,
+  groupSortableId,
+  indexOfSortableId,
+  joinWithNext,
+  leaveMedley,
+  medleyDuration,
+  medleyMemberTitles,
+  medleyPosition,
+  medleySortableId,
+  moveGroup,
+  moveGroupTo,
+  moveMedley,
+  moveWithinMedley,
+  regroupMedleys,
+  removeMedley,
+  renameMedley,
+  ungroupMedley,
+  type SetlistMedleyGroup,
+} from "../utils/setlistGroups";
 import { computeSongSignals } from "../utils/songSignals";
 import { insertSongs } from "../utils/setlistInsert";
 import { SongPicker, type PickerView } from "./setlist-builder/SongPicker";
@@ -70,9 +94,13 @@ interface SortableSetlistSongCardProps {
   onUpdateNotes: (position: number, notes: string) => void;
   onRemove: (position: number) => void;
   onEditSong?: (song: Song) => void;
-  /** Items in the setlist, for the row menu's limits. */
+  /** The row menu's limits: the row's group index and the group count. */
+  menuIndex: number;
   count: number;
   onMove: (index: number, target: MoveTarget) => void;
+  /** A medley member: no drag handle, no group moves; `menuActions` carries its moves. */
+  inMedley?: boolean;
+  menuActions?: RowMenuAction[];
 }
 
 /**
@@ -97,10 +125,14 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
   onUpdateNotes,
   onRemove,
   onEditSong,
+  menuIndex,
   count,
   onMove,
+  inMedley = false,
+  menuActions,
 }) => {
   const { t } = useTranslation();
+  // Members move with their medley block (one drag level, spec decision 11).
   const {
     attributes,
     listeners,
@@ -108,7 +140,7 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: setlistSong.song_id });
+  } = useSortable({ id: setlistSong.song_id, disabled: inMedley });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -122,9 +154,13 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
       $isDragging={isDragging}
       onKeyDown={removeOnDelete(() => onRemove(index))}
     >
-      <DragHandle {...attributes} {...listeners}>
-        <i className="bi bi-grip-vertical"></i>
-      </DragHandle>
+      {inMedley ? (
+        <MemberHandleSpacer aria-hidden="true" />
+      ) : (
+        <DragHandle {...attributes} {...listeners}>
+          <i className="bi bi-grip-vertical"></i>
+        </DragHandle>
+      )}
       <SongPosition>{index + 1}</SongPosition>
       <SongHeading>
         <SongTitle>{song.title}</SongTitle>
@@ -163,11 +199,13 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
           <i className="bi bi-trash"></i>
         </ActionButton>
         <SetlistRowMenu
-          index={index}
+          index={menuIndex}
           count={count}
           itemLabel={song.title}
           onMove={(target) => onMove(index, target)}
           onRemove={() => onRemove(index)}
+          showMoves={!inMedley}
+          actions={menuActions}
         />
       </SongActions>
     </SetlistSongCard>
@@ -181,6 +219,8 @@ interface SortableSpecialItemCardProps {
   onEdit: () => void;
   onRemove: () => void;
   index: number;
+  /** The row menu's limits: the row's group index and the group count. */
+  menuIndex: number;
   count: number;
   onMove: (index: number, target: MoveTarget) => void;
   /** Sections only: songs + breaks up to the next section (spec §4.1). */
@@ -193,6 +233,7 @@ const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
   onEdit,
   onRemove,
   index,
+  menuIndex,
   count,
   onMove,
   subtotalSeconds,
@@ -260,7 +301,7 @@ const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
           <i className="bi bi-trash"></i>
         </ActionButton>
         <SetlistRowMenu
-          index={index}
+          index={menuIndex}
           count={count}
           itemLabel={item.label}
           onMove={(target) => onMove(index, target)}
@@ -268,6 +309,119 @@ const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
         />
       </SongActions>
     </SpecialItemCard>
+  );
+};
+
+// Sortable medley block (docs/specs/setlist-medleys.md §3.1)
+interface SortableMedleyCardProps {
+  group: SetlistMedleyGroup;
+  /** Member titles joined by " → ", shown when the medley has no label. */
+  titles: string;
+  durationSeconds: number;
+  menuIndex: number;
+  count: number;
+  /** The name input is open (just created, or Rename). */
+  renaming: boolean;
+  onStartRename: () => void;
+  onRename: (label: string | undefined) => void;
+  onCancelRename: () => void;
+  onMove: (target: MoveTarget) => void;
+  onUngroup: () => void;
+  onRemove: () => void;
+  children: ReactNode;
+}
+
+const SortableMedleyCard: FC<SortableMedleyCardProps> = ({
+  group,
+  titles,
+  durationSeconds,
+  menuIndex,
+  count,
+  renaming,
+  onStartRename,
+  onRename,
+  onCancelRename,
+  onMove,
+  onUngroup,
+  onRemove,
+  children,
+}) => {
+  const { t } = useTranslation();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: medleySortableId(group.id),
+  });
+  // Escape closes the input without saving; the blur that follows must not save either.
+  const cancelled = useRef(false);
+  const name = group.label ?? titles;
+
+  const nameEditor = renaming ? (
+    <MedleyNameInput
+      autoFocus
+      defaultValue={group.label ?? ""}
+      placeholder={t("setlists.medley.namePlaceholder")}
+      aria-label={t("setlists.medley.nameLabel")}
+      maxLength={80}
+      onFocus={() => {
+        cancelled.current = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          cancelled.current = true;
+          onCancelRename();
+        }
+      }}
+      onBlur={(event) => {
+        if (cancelled.current) return;
+        onRename(event.currentTarget.value);
+      }}
+    />
+  ) : undefined;
+
+  return (
+    <MedleyFrame
+      frameRef={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      isDragging={isDragging}
+      name={name}
+      named={group.label !== undefined}
+      memberCount={group.members.length}
+      durationSeconds={durationSeconds}
+      nameEditor={nameEditor}
+      handle={
+        <DragHandle {...attributes} {...listeners} aria-label={t("setlists.medley.dragLabel", { name })}>
+          <i className="bi bi-grip-vertical"></i>
+        </DragHandle>
+      }
+      actions={
+        <>
+          {!renaming && (
+            <ActionButton type="button" onClick={onStartRename} title={t("setlists.medley.rename")} aria-label={t("setlists.medley.rename")}>
+              <i className="bi bi-pencil"></i>
+            </ActionButton>
+          )}
+          <SetlistRowMenu
+            index={menuIndex}
+            count={count}
+            itemLabel={name}
+            menuLabel={t("setlists.medley.menuLabel", { name })}
+            onMove={onMove}
+            actions={[
+              { key: "rename", icon: "bi-pencil", label: t("setlists.medley.rename"), onSelect: onStartRename },
+              { key: "ungroup", icon: "bi-collection", label: t("setlists.medley.ungroup"), onSelect: onUngroup },
+            ]}
+            onRemove={onRemove}
+            removeLabel={t("setlists.medley.removeMedley")}
+          />
+        </>
+      }
+    >
+      {children}
+    </MedleyFrame>
   );
 };
 
@@ -301,6 +455,9 @@ const SetlistEditor: FC = () => {
   // A picker row being dragged into the setlist, and the row it would land before.
   const [pickerDragSong, setPickerDragSong] = useState<Song | null>(null);
   const [dropBeforeKey, setDropBeforeKey] = useState<string | null>(null);
+  /** Medley whose name input is open (just created, or Rename). */
+  const [renamingMedleyId, setRenamingMedleyId] = useState<string | null>(null);
+  const [medleyToRemove, setMedleyToRemove] = useState<string | null>(null);
 
   // Modal state for adding/editing special items
   const [isSpecialItemModalOpen, setIsSpecialItemModalOpen] = useState(false);
@@ -363,28 +520,18 @@ const SetlistEditor: FC = () => {
     if (pickerSongId !== null) {
       handleDragCancel();
       if (!over) return;
-      // Dropped on a row: insert before it. On the list below the rows: append.
+      // Dropped on a row: insert before it (a medley → before the block, never
+      // inside). On the list below the rows: append.
       setSetlistItems((items) => {
-        const index = items.findIndex((item) => getSetlistItemKey(item) === over.id);
+        const index = indexOfSortableId(items, over.id);
         return insertSongs(items, [pickerSongId], index === -1 ? undefined : index);
       });
       return;
     }
 
     if (over && active.id !== over.id) {
-      setSetlistItems((items) => {
-        const oldIndex = items.findIndex((item) => getSetlistItemKey(item) === active.id);
-        const newIndex = items.findIndex((item) => getSetlistItemKey(item) === over.id);
-
-        if (oldIndex === -1 || newIndex === -1) return items;
-
-        const reordered = arrayMove(items, oldIndex, newIndex);
-        // Reindex positions
-        return reordered.map((item, index) => ({
-          ...item,
-          position: index,
-        }));
-      });
+      // Sortables are groups: a medley moves as one block.
+      setSetlistItems((items) => moveGroup(items, active.id, over.id));
     }
   };
 
@@ -478,25 +625,94 @@ const SetlistEditor: FC = () => {
     setSetlistItems((items) => insertSongs(items, [song.id]));
   };
 
-  const handleAddSelected = (songs: Song[]) => {
-    setSetlistItems((items) => insertSongs(items, songs.map((song) => song.id)));
+  const handleAddSelected = (songs: Song[], options: { asMedley: boolean }) => {
+    const songIds = songs.map((song) => song.id);
+    if (options.asMedley) {
+      const result = appendMedley(setlistItems, songIds);
+      setSetlistItems(result.items);
+      if (result.medleyId) setRenamingMedleyId(result.medleyId);
+    } else {
+      setSetlistItems((items) => insertSongs(items, songIds));
+    }
     setIsPickerSheetOpen(false);
   };
 
   const closePickerSheet = useCallback(() => setIsPickerSheetOpen(false), []);
 
   const handleRemoveItem = (index: number) => {
+    // A medley left with one member dissolves (spec §3.1).
+    const dissolves = medleyPosition(setlistItems, index)?.size === 2;
     const filtered = setlistItems.filter((_, i) => i !== index);
     // Reindex positions
     const reindexed = filtered.map((item, i) => ({
       ...item,
       position: i,
     }));
-    setSetlistItems(reindexed);
+    setSetlistItems(normalizeMedleys(reindexed));
+    if (dissolves) toast.info(t("setlists.medley.dissolved"));
   };
 
+  // The row menu moves groups: a plain row never lands inside a medley.
   const handleMoveItem = (index: number, target: MoveTarget) => {
-    setSetlistItems((items) => moveItem(items, index, target));
+    setSetlistItems((items) => (items[index] ? moveGroupTo(items, getSetlistItemKey(items[index]), target) : items));
+  };
+
+  const handleJoinWithNext = (index: number) => {
+    const result = joinWithNext(setlistItems, index);
+    setSetlistItems(result.items);
+    if (result.created) setRenamingMedleyId(result.medleyId);
+  };
+
+  const handleLeaveMedley = (index: number) => {
+    const result = leaveMedley(setlistItems, index);
+    setSetlistItems(result.items);
+    if (result.dissolved) toast.info(t("setlists.medley.dissolved"));
+  };
+
+  const handleRenameMedley = (medleyId: string, label: string | undefined) => {
+    setSetlistItems((items) => renameMedley(items, medleyId, label));
+    setRenamingMedleyId(null);
+  };
+
+  /** Row menu entries of a song: join, and for a member its moves inside the medley and Leave. */
+  const songMenuActions = (index: number): RowMenuAction[] => {
+    const actions: RowMenuAction[] = [];
+    const member = medleyPosition(setlistItems, index);
+    if (member) {
+      actions.push(
+        {
+          key: "medley-up",
+          icon: "bi-arrow-up",
+          label: t("setlists.medley.moveUpInMedley"),
+          disabled: member.position === 1,
+          onSelect: () => setSetlistItems((items) => moveWithinMedley(items, index, "up")),
+        },
+        {
+          key: "medley-down",
+          icon: "bi-arrow-down",
+          label: t("setlists.medley.moveDownInMedley"),
+          disabled: member.position === member.size,
+          onSelect: () => setSetlistItems((items) => moveWithinMedley(items, index, "down")),
+        }
+      );
+    }
+    if (canJoinWithNext(setlistItems, index)) {
+      actions.push({
+        key: "join",
+        icon: "bi-link-45deg",
+        label: t("setlists.medley.joinWithNext"),
+        onSelect: () => handleJoinWithNext(index),
+      });
+    }
+    if (member) {
+      actions.push({
+        key: "leave",
+        icon: "bi-box-arrow-right",
+        label: t("setlists.medley.leaveMedley"),
+        onSelect: () => handleLeaveMedley(index),
+      });
+    }
+    return actions;
   };
 
   const handleUpdateNotes = (index: number, notes: string) => {
@@ -757,7 +973,8 @@ const SetlistEditor: FC = () => {
       });
     }
 
-    setSetlistItems(reorderedItems);
+    // Members the model split up follow their medley's first member (spec §3.6).
+    setSetlistItems(regroupMedleys(reorderedItems));
     setIsOptimizeModalOpen(false);
     setOptimization(null);
   };
@@ -792,6 +1009,7 @@ const SetlistEditor: FC = () => {
     [setlistItems, songsById, targetMinutes]
   );
   const subtotals = useMemo(() => sectionSubtotals(setlistItems, songsById), [setlistItems, songsById]);
+  const groups = useMemo(() => groupSetlistItems(setlistItems), [setlistItems]);
 
   const formatDuration = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -972,51 +1190,85 @@ const SetlistEditor: FC = () => {
                     </EmptyState>
                   ) : (
                     <SortableContext
-                      items={setlistItems.map(getSetlistItemKey)}
+                      items={groups.map(groupSortableId)}
                       strategy={verticalListSortingStrategy}
                     >
-                      {setlistItems.map((item, index) => {
-                        const itemKey = getSetlistItemKey(item);
-                        const dropIndicator = dropBeforeKey === itemKey ? <DropIndicator /> : null;
-
-                        if (isSongItem(item)) {
+                      {groups.map((group, groupIndex) => {
+                        const sortableId = groupSortableId(group);
+                        const dropIndicator = dropBeforeKey === sortableId ? <DropIndicator /> : null;
+                        const renderSong = (item: SetlistSongItem, index: number, inMedley: boolean) => {
                           const song = getSongById(item.song_id);
                           if (!song) return null;
-
                           return (
-                            <Fragment key={itemKey}>
-                              {dropIndicator}
-                              <SortableSetlistSongCard
-                                setlistSong={item}
-                                index={index}
-                                song={song}
-                                formatDuration={formatDuration}
-                                onUpdateNotes={handleUpdateNotes}
-                                onRemove={handleRemoveItem}
-                                onEditSong={canEditSongs ? handleEditSong : undefined}
-                                count={setlistItems.length}
-                                onMove={handleMoveItem}
-                              />
-                            </Fragment>
+                            <SortableSetlistSongCard
+                              key={item.song_id}
+                              setlistSong={item}
+                              index={index}
+                              song={song}
+                              formatDuration={formatDuration}
+                              onUpdateNotes={handleUpdateNotes}
+                              onRemove={handleRemoveItem}
+                              onEditSong={canEditSongs ? handleEditSong : undefined}
+                              menuIndex={groupIndex}
+                              count={groups.length}
+                              onMove={handleMoveItem}
+                              inMedley={inMedley}
+                              menuActions={songMenuActions(index)}
+                            />
                           );
-                        } else {
-                          // Special item (break, section, note)
+                        };
+
+                        if (group.kind === "medley") {
                           return (
-                            <Fragment key={itemKey}>
+                            <Fragment key={sortableId}>
                               {dropIndicator}
-                              <SortableSpecialItemCard
-                                item={item}
-                                itemId={itemKey}
-                                onEdit={() => openEditSpecialItemModal(index)}
-                                onRemove={() => handleRemoveItem(index)}
-                                index={index}
-                                count={setlistItems.length}
-                                onMove={handleMoveItem}
-                                subtotalSeconds={isSectionItem(item) ? subtotals.get(itemKey) : undefined}
-                              />
+                              <SortableMedleyCard
+                                group={group}
+                                titles={medleyMemberTitles(group, songsById)}
+                                durationSeconds={medleyDuration(group.members, songsById)}
+                                menuIndex={groupIndex}
+                                count={groups.length}
+                                renaming={renamingMedleyId === group.id}
+                                onStartRename={() => setRenamingMedleyId(group.id)}
+                                onRename={(label) => handleRenameMedley(group.id, label)}
+                                onCancelRename={() => setRenamingMedleyId(null)}
+                                onMove={(target) => setSetlistItems((items) => moveMedley(items, group.id, target))}
+                                onUngroup={() => setSetlistItems((items) => ungroupMedley(items, group.id))}
+                                onRemove={() => setMedleyToRemove(group.id)}
+                              >
+                                {group.members.map((member, offset) => renderSong(member, group.firstIndex + offset, true))}
+                              </SortableMedleyCard>
                             </Fragment>
                           );
                         }
+
+                        const { item, index } = group;
+                        if (isSongItem(item)) {
+                          const card = renderSong(item, index, false);
+                          return card ? (
+                            <Fragment key={sortableId}>
+                              {dropIndicator}
+                              {card}
+                            </Fragment>
+                          ) : null;
+                        }
+                        // Special item (break, section, note)
+                        return (
+                          <Fragment key={sortableId}>
+                            {dropIndicator}
+                            <SortableSpecialItemCard
+                              item={item}
+                              itemId={sortableId}
+                              onEdit={() => openEditSpecialItemModal(index)}
+                              onRemove={() => handleRemoveItem(index)}
+                              index={index}
+                              menuIndex={groupIndex}
+                              count={groups.length}
+                              onMove={handleMoveItem}
+                              subtotalSeconds={isSectionItem(item) ? subtotals.get(sortableId) : undefined}
+                            />
+                          </Fragment>
+                        );
                       })}
                     </SortableContext>
                   )}
@@ -1091,6 +1343,22 @@ const SetlistEditor: FC = () => {
           navigate("/setlists");
         }}
         onClose={() => setIsDiscardConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={medleyToRemove !== null}
+        title={t("setlists.medley.removeMedleyTitle")}
+        message={t("setlists.medley.removeMedleyConfirm", {
+          count: setlistItems.filter((item) => isMedleyMember(item) && item.medley.id === medleyToRemove).length,
+        })}
+        confirmLabel={t("setlists.medley.removeMedley")}
+        cancelLabel={t("common.cancel")}
+        tone="danger"
+        onConfirm={() => {
+          if (medleyToRemove) setSetlistItems((items) => removeMedley(items, medleyToRemove));
+          setMedleyToRemove(null);
+        }}
+        onClose={() => setMedleyToRemove(null)}
       />
 
       {/* Special Item Modal */}
@@ -1631,6 +1899,27 @@ const DragHandle = styled.button`
     cursor: grabbing;
     color: ${theme.colors.brand.primary};
   }
+`;
+
+/** Keeps a medley member's number aligned with rows that have a drag handle. */
+const MemberHandleSpacer = styled.span`
+  grid-area: handle;
+  width: 24px;
+
+  @media (pointer: coarse) {
+    width: 36px;
+  }
+`;
+
+const MedleyNameInput = styled.input`
+  width: 100%;
+  background: var(--color-bg-primary);
+  border: 1px solid ${theme.colors.brand.primary};
+  border-radius: ${theme.radius.base};
+  color: var(--color-text-primary);
+  padding: ${theme.space[1]} ${theme.space[2]};
+  font-size: ${theme.fontSizes.body};
+  font-weight: ${theme.fontWeights.semibold};
 `;
 
 const SongPosition = styled.div`

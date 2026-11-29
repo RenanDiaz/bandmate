@@ -19,11 +19,25 @@ interface SetlistItemBase {
   id?: string;
 }
 
+/**
+ * A song's membership in a medley (docs/specs/setlist-medleys.md §2): consecutive
+ * song items sharing an `id` read as one entry. Rendering only: counting,
+ * navigation and sync still see each song.
+ */
+export interface SetlistMedleyRef {
+  /** Client-generated, unique within the setlist (`generateSetlistItemId`). */
+  id: string;
+  /** Optional display name; identical on every member (`normalizeMedleys`). */
+  label?: string;
+}
+
 /** A song item in the setlist */
 export interface SetlistSongItem extends SetlistItemBase {
   type: "song";
   song_id: string;
   notes?: string;
+  /** Present when the song belongs to a medley (two or more consecutive songs). */
+  medley?: SetlistMedleyRef;
 }
 
 /** A break/pause item (e.g., intermission, 15 min break) */
@@ -105,6 +119,13 @@ export function isNoteItem(item: SetlistItem): item is SetlistNoteItem {
   return item.type === "note";
 }
 
+/** Check if an item is a song that belongs to a medley */
+export function isMedleyMember(
+  item: SetlistItem
+): item is SetlistSongItem & { medley: SetlistMedleyRef } {
+  return item.type === "song" && typeof item.medley?.id === "string" && item.medley.id !== "";
+}
+
 /** Check if an item is any special (non-song) item */
 export function isSpecialItem(item: SetlistItem): item is SetlistSpecialItem {
   return item.type === "break" || item.type === "section" || item.type === "note";
@@ -145,7 +166,59 @@ export function normalizeSetlistItem(
 export function normalizeSetlistItems(
   items: (SetlistItem | LegacySetlistSong)[]
 ): SetlistItem[] {
-  return items.map(normalizeSetlistItem);
+  return normalizeMedleys(items.map(normalizeSetlistItem));
+}
+
+function cleanMedleyLabel(label: unknown): string | undefined {
+  return typeof label === "string" && label.trim() !== "" ? label.trim() : undefined;
+}
+
+/**
+ * Enforce the medley rules (docs/specs/setlist-medleys.md §1 #3–#5): a medley's
+ * members are consecutive (its first contiguous run is kept, later members lose
+ * the field), it has two or more members (a single one loses the field), and
+ * every member carries the first member's label. Never moves an item.
+ * Idempotent, and returns `items` itself when nothing changed (it runs on every
+ * read, snapshot refreshes on stage included).
+ */
+export function normalizeMedleys(items: SetlistItem[]): SetlistItem[] {
+  if (!items.some((item) => item.type === "song" && item.medley !== undefined)) return items;
+
+  // Pass 1: the first contiguous run of each medley id, and its label.
+  const runs = new Map<string, { start: number; end: number; label?: string }>();
+  const closed = new Set<string>();
+  let openId: string | null = null;
+  items.forEach((item, index) => {
+    const id = isMedleyMember(item) ? item.medley.id : null;
+    if (openId !== null && id !== openId) {
+      closed.add(openId);
+      openId = null;
+    }
+    if (id === null || closed.has(id)) return;
+    const run = runs.get(id);
+    if (run) run.end = index;
+    else runs.set(id, { start: index, end: index, label: cleanMedleyLabel((item as SetlistSongItem).medley?.label) });
+    openId = id;
+  });
+
+  // Pass 2: keep members inside a run of two or more, with the run's label.
+  let changed = false;
+  const next = items.map((item, index) => {
+    if (item.type !== "song" || item.medley === undefined) return item;
+    const run = isMedleyMember(item) ? runs.get(item.medley.id) : undefined;
+    const keep = run !== undefined && run.end > run.start && index >= run.start && index <= run.end;
+    if (!keep) {
+      changed = true;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { medley, ...rest } = item;
+      return rest;
+    }
+    const wanted: SetlistMedleyRef = run.label === undefined ? { id: item.medley.id } : { id: item.medley.id, label: run.label };
+    if (item.medley.label === wanted.label && Object.keys(item.medley).length === Object.keys(wanted).length) return item;
+    changed = true;
+    return { ...item, medley: wanted };
+  });
+  return changed ? next : items;
 }
 
 /** Generate a stable id for a special (non-song) setlist item */
@@ -322,7 +395,7 @@ export async function createSetlist(setlist: CreateSetlistInput): Promise<Setlis
       {
         ...setlist,
         user_id: user.id,
-        songs: setlist.songs || [],
+        songs: normalizeMedleys(setlist.songs || []),
         is_draft: setlist.is_draft || false,
       },
     ])
@@ -438,6 +511,7 @@ export async function updateSetlist(setlistId: string, updates: UpdateSetlistInp
     .from("setlists")
     .update({
       ...updates,
+      ...(updates.songs ? { songs: normalizeMedleys(updates.songs) } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", setlistId)

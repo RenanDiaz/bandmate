@@ -5,6 +5,8 @@ import { Spinner } from "reactstrap";
 import styled from "styled-components";
 import { theme } from "../theme";
 import { getSetlist, isSongItem, isBreakItem, isSectionItem } from "../services/setlistsService";
+import type { SetlistSongItem } from "../services/setlistsService";
+import { groupSetlistItems, medleyDuration, medleyMemberTitles } from "../utils/setlistGroups";
 import type { Setlist, SetlistItem } from "../services/setlistsService";
 import { getBandSongs } from "../services/songsService";
 import type { Song } from "../services/songsService";
@@ -151,7 +153,47 @@ const PrintableSetlist: FC = () => {
           <tbody>
             {(() => {
               let songNumber = 0;
-              return setlistItems.map((item, index) => {
+              const songsById = new Map(
+                setlistItems
+                  .filter(isSongItem)
+                  .map((item) => getSongById(item.song_id))
+                  .filter((song): song is NonNullable<typeof song> => Boolean(song))
+                  .map((song) => [song.id, song])
+              );
+              // One row per medley, like the text export's stage layout (setlist-medleys §3.3).
+              return groupSetlistItems(setlistItems).map((group) => {
+                if (group.kind === "medley") {
+                  const titles = medleyMemberTitles(group, songsById);
+                  if (!titles) return null;
+                  songNumber++;
+                  const seconds = medleyDuration(group.members, songsById);
+                  const memberNotes = group.members
+                    .map((member: SetlistSongItem) => ({ title: songsById.get(member.song_id)?.title, notes: member.notes?.trim() }))
+                    .filter((note) => note.title && note.notes);
+                  return (
+                    <TableRow key={`medley-${group.id}`} $hasNotes={memberNotes.length > 0}>
+                      <TableCell className="num">{songNumber}</TableCell>
+                      <TableCell className="title">
+                        <SongTitle>
+                          {group.label
+                            ? t("setlists.medley.named", { label: group.label })
+                            : `${titles} ${t("setlists.medley.unnamedSuffix")}`}
+                        </SongTitle>
+                        {group.label && <MedleyMembers>{titles}</MedleyMembers>}
+                        {memberNotes.map((note) => (
+                          <SongNotes key={note.title}>
+                            {note.title}: {note.notes}
+                          </SongNotes>
+                        ))}
+                      </TableCell>
+                      <TableCell className="artist">-</TableCell>
+                      <TableCell className="key">-</TableCell>
+                      <TableCell className="tempo">-</TableCell>
+                      <TableCell className="duration">{seconds > 0 ? formatDuration(seconds) : "-"}</TableCell>
+                    </TableRow>
+                  );
+                }
+                const { item, index } = group;
                 if (isSongItem(item)) {
                   const song = getSongById(item.song_id);
                   if (!song) return null;
@@ -494,6 +536,16 @@ const TableCell = styled.td`
 const SongTitle = styled.div`
   font-weight: 600;
   color: black;
+`;
+
+const MedleyMembers = styled.div`
+  font-size: 12px;
+  color: #444;
+  margin-top: 2px;
+
+  @media print {
+    font-size: 9pt;
+  }
 `;
 
 const SongNotes = styled.div`
