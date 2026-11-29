@@ -277,7 +277,7 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
         </PageHeader>
 
         <ContentSection>
-          {canEdit && <NewSongForm bandId={selectedBand.id} onSongCreated={loadSongs} />}
+          {canEdit && <NewSongForm bandId={selectedBand.id} bandSongs={songs} onSongCreated={loadSongs} />}
 
           {loading ? (
             <LoadingContainer>

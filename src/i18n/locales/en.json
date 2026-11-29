@@ -347,6 +347,18 @@
     "enterTitleFirst": "Please enter a song title first",
     "songNotFound": "Song not found. Try entering the artist name or check spelling.",
     "fetchMetadataError": "Failed to fetch song metadata. Please try again or enter details manually.",
+    "copy": {
+      "suggestionsTitle": "In your other bands",
+      "use": "Use",
+      "useAria": "Fill the form with {{song}} from {{band}}",
+      "used": "Copied",
+      "lyrics": "lyrics",
+      "chords": "chords",
+      "bpm": "{{tempo}} BPM",
+      "copiedHint": "Filled from {{band}}. Line timings, sheet music and the backing-track setting aren't copied. Check the fields before saving.",
+      "duplicate": "Already in this band: {{song}}",
+      "useError": "Couldn't load that song. Try again."
+    },
     "musicalDetails": "Musical Details",
     "energyHelp": "Energy level from 0.0 (low) to 1.0 (high)",
     "danceabilityHelp": "Danceability from 0.0 (not suitable) to 1.0 (very danceable)",
