@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBandContext } from "../context/useBandContext";
 import { getSongsByIds, getSongsForBands, type Song, type SongMatchRow } from "../services/songsService";
 import { findSongMatches } from "../utils/songMatch";
+import { copyGain, type SongFormFields } from "../utils/songCopy";
 import type { CopySuggestion } from "../components/songs/SongCopySuggestions";
 import { useLatest } from "./useLatest";
 
@@ -13,21 +14,22 @@ import { useLatest } from "./useLatest";
  *   (the form opens); users with one band never make it. A failure only
  *   hides the suggestions.
  * - Matching runs in memory on every change of `title` / `artist`.
- * - The full rows of the shown suggestions load in the background (what
- *   they carry); `loadSource(id)` returns one, fetching it if needed.
+ * - The full rows of the matches load in the background; each suggestion
+ *   then says what it would add to or change in `form` (`gain`, §2.13).
+ *   `loadSource(id)` returns one, fetching it if needed.
  */
 export function useOtherBandsSongMatches({
   bandId,
-  title,
-  artist,
+  form,
   enabled,
 }: {
   /** The band the song belongs to: its songs are never suggested. */
   bandId: number;
-  title: string;
-  artist: string;
+  /** The form being filled: matched on its title and artist, compared for `gain`. */
+  form: SongFormFields;
   enabled: boolean;
 }) {
+  const { title, artist } = form;
   const { bands } = useBandContext();
   const otherBandKey = useMemo(
     () =>
@@ -74,7 +76,7 @@ export function useOtherBandsSongMatches({
     getSongsByIds(missing)
       .then((rows) => setFullRows((prev) => ({ ...prev, ...Object.fromEntries(rows.map((row) => [row.id, row])) })))
       .catch(() => {
-        // Quiet: the suggestion shows without what it carries; loadSource retries.
+        // Quiet: those suggestions stay hidden (no gain to show); loadSource retries.
       });
   }, [matchKey, fullRowsRef]);
 
@@ -87,7 +89,7 @@ export function useOtherBandsSongMatches({
       artist: song.artist,
       key: song.key,
       tempo: song.tempo,
-      carries: full ? { lyrics: Boolean(full.lyrics?.trim()), chords: Boolean(full.chords?.trim()) } : null,
+      gain: full ? copyGain(form, full) : null,
     };
   });
 

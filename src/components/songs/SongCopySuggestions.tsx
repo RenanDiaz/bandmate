@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../../theme";
+import type { CopyField } from "../../utils/songCopy";
 
 /**
  * Under the new-song form's title: the same song in the user's other bands,
@@ -20,9 +21,36 @@ export interface CopySuggestion {
   artist?: string | null;
   key?: string | null;
   tempo?: number | null;
-  /** What the full row carries; null until it has loaded. */
-  carries: { lyrics: boolean; chords: boolean } | null;
+  /**
+   * What copying it would add to (blank fields) or change in (different
+   * values) the form; null until its full row has loaded. A suggestion with
+   * nothing to add or change isn't shown (§2.13).
+   */
+  gain: { adds: CopyField[]; changes: CopyField[] } | null;
 }
+
+/** Most useful first: what a musician copies a song for. */
+const FIELD_ORDER: CopyField[] = [
+  "lyrics",
+  "chords",
+  "key",
+  "tempo",
+  "duration",
+  "timeSignature",
+  "tags",
+  "language",
+  "country",
+  "album",
+  "albumArt",
+  "releaseDate",
+  "spotifyUrl",
+  "popularity",
+  "energy",
+  "danceability",
+];
+const MAX_FIELDS_SHOWN = 4;
+
+const hasGain = (s: CopySuggestion) => s.gain !== null && s.gain.adds.length + s.gain.changes.length > 0;
 
 interface Props {
   /** `add`: the new-song form (Use). `edit`: the edit modal (Fill empty / Replace all). */
@@ -53,7 +81,18 @@ export function SongCopySuggestions({
   onUse,
 }: Props) {
   const { t } = useTranslation();
-  if (!duplicate && suggestions.length === 0 && !copiedBandName) return null;
+  // Hidden until loaded and when they bring nothing; the add form keeps the
+  // one it just used (shown as copied).
+  const visible = suggestions.filter((s) => hasGain(s) || (mode === "add" && s.id === copiedId));
+  if (!duplicate && visible.length === 0 && !copiedBandName) return null;
+
+  const fieldList = (fields: CopyField[]) => {
+    const sorted = [...fields].sort((a, b) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b));
+    const names = sorted.slice(0, MAX_FIELDS_SHOWN).map((field) => t(`songs.copy.fields.${field}`));
+    const rest = sorted.length - MAX_FIELDS_SHOWN;
+    if (rest > 0) names.push(t("songs.copy.more", { count: rest }));
+    return names.join(", ");
+  };
 
   return (
     <Wrapper>
@@ -64,20 +103,17 @@ export function SongCopySuggestions({
         </Duplicate>
       )}
 
-      {suggestions.length > 0 && (
+      {visible.length > 0 && (
         <Panel aria-label={t("songs.copy.suggestionsTitle")}>
           <PanelTitle>
             <i className="bi bi-collection" aria-hidden="true"></i>
             {t("songs.copy.suggestionsTitle")}
           </PanelTitle>
           <List>
-            {suggestions.map((s) => {
-              const meta = [
-                s.key,
-                s.tempo ? t("songs.copy.bpm", { tempo: s.tempo }) : null,
-                s.carries?.lyrics ? t("songs.copy.lyrics") : null,
-                s.carries?.chords ? t("songs.copy.chords") : null,
-              ].filter(Boolean);
+            {visible.map((s) => {
+              const meta = [s.key, s.tempo ? t("songs.copy.bpm", { tempo: s.tempo }) : null].filter(Boolean);
+              const adds = s.gain?.adds ?? [];
+              const changes = s.gain?.changes ?? [];
               const copied = s.id === copiedId;
               const busy = disabled || loadingId !== null;
               const spinner = loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>;
@@ -91,13 +127,20 @@ export function SongCopySuggestions({
                         <span key={part}> · {part}</span>
                       ))}
                     </RowMeta>
+                    {(adds.length > 0 || changes.length > 0) && (
+                      <Gain>
+                        {adds.length > 0 && <Adds>{t("songs.copy.adds", { fields: fieldList(adds) })}</Adds>}
+                        {adds.length > 0 && changes.length > 0 && " · "}
+                        {changes.length > 0 && <span>{t("songs.copy.changes", { fields: fieldList(changes) })}</span>}
+                      </Gain>
+                    )}
                   </RowText>
                   {mode === "edit" ? (
                     <Actions>
                       <UseButton
                         type="button"
                         onClick={() => onUse(s.id, "fillEmpty")}
-                        disabled={busy}
+                        disabled={busy || adds.length === 0}
                         aria-label={t("songs.copy.fillEmptyAria", { band: s.bandName })}
                       >
                         {spinner}
@@ -215,6 +258,15 @@ const RowTitle = styled.div`
 const RowMeta = styled.div`
   color: var(--color-text-tertiary);
   font-size: ${theme.fontSizes.bodySm};
+`;
+
+const Gain = styled.div`
+  color: var(--color-text-tertiary);
+  font-size: ${theme.fontSizes.bodySm};
+`;
+
+const Adds = styled.span`
+  color: ${theme.colors.semantic.success};
 `;
 
 const BandName = styled.span`

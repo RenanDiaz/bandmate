@@ -62,8 +62,7 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
   const [editedKey, setEditedKey] = useState<EditedKey | null>(null);
   const { suggestions, loadingId: loadingCopyId, loadSource } = useOtherBandsSongMatches({
     bandId: song?.band_id ?? 0,
-    title: formData.title,
-    artist: formData.artist,
+    form: formData,
     enabled: isOpen && song !== null,
   });
 

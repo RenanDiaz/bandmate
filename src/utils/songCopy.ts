@@ -83,6 +83,29 @@ const FIELDS: ReadonlyArray<[keyof SongFormFields, (song: CopyableSong) => strin
   ["country", (s) => text(toSelectValue("region", s.country))],
 ];
 
+/** A form field a copy can fill, besides the title and artist it was matched on. */
+export type CopyField = Exclude<keyof SongFormFields, "title" | "artist">;
+
+/**
+ * What copying `song` would do to `form` (§2.13): `adds` the fields the form
+ * has blank and the song has, `changes` the ones both have with different
+ * values. Title and artist are left out: the song was matched on them. Both
+ * empty → the suggestion brings nothing and isn't shown.
+ */
+export function copyGain(form: SongFormFields, song: CopyableSong): { adds: CopyField[]; changes: CopyField[] } {
+  const adds: CopyField[] = [];
+  const changes: CopyField[] = [];
+  for (const [field, read] of FIELDS) {
+    if (field === "title" || field === "artist") continue;
+    const value = read(song);
+    if (value === null) continue;
+    const current = form[field].trim();
+    if (current === "") adds.push(field);
+    else if (current !== value.trim()) changes.push(field);
+  }
+  return { adds, changes };
+}
+
 /**
  * The form with the song's values. A field the song leaves empty keeps what
  * the form had; every other field of the form (the backing-track checkbox)

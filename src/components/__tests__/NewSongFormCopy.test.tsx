@@ -70,8 +70,8 @@ describe("NewSongForm — copy from your other bands", () => {
 
     typeTitle("oye como va");
     expect(await screen.findByText("In your other bands")).toBeTruthy();
-    // The full row loads to show what it carries.
-    await screen.findByText(/· lyrics/);
+    // The full row loads to show what it would add.
+    await screen.findByText("Adds lyrics, chords, key, tempo, 2 more");
     expect(getSongsByIds).toHaveBeenCalledWith(["src-1"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Fill the form with Oye Como Va from Los Lunes" }));
@@ -112,13 +112,22 @@ describe("NewSongForm — copy from your other bands", () => {
     expect(vi.mocked(createSong).mock.calls[0][0]).toMatchObject({ key: "C", original_key: undefined });
   });
 
-  it("toasts when the song can't be loaded on Use", async () => {
+  it("doesn't suggest a song whose full row can't be loaded", async () => {
     vi.mocked(getSongsByIds).mockResolvedValue([]);
     renderForm();
     typeTitle("Oye como va");
-    fireEvent.click(await screen.findByRole("button", { name: /Fill the form with Oye Como Va/ }));
-    expect(await screen.findByText("Couldn't load that song. Try again.")).toBeTruthy();
-    expect((screen.getByLabelText(/^Lyrics/) as HTMLTextAreaElement).value).toBe("");
+    await waitFor(() => expect(getSongsByIds).toHaveBeenCalled());
+    expect(screen.queryByText("In your other bands")).toBeNull();
+  });
+
+  it("doesn't suggest a song that has only a title and artist (§2.13)", async () => {
+    vi.mocked(getSongsByIds).mockResolvedValue([
+      { id: "src-1", user_id: "x", band_id: 8, title: "Oye Como Va", artist: "Santana", created_at: "2026-01-01T00:00:00Z" },
+    ]);
+    renderForm();
+    typeTitle("Oye como va");
+    await waitFor(() => expect(getSongsByIds).toHaveBeenCalled());
+    expect(screen.queryByText("In your other bands")).toBeNull();
   });
 
   it("warns when this band already has the song, and still saves (AC5)", async () => {

@@ -1,6 +1,6 @@
 # Spec: Copy songs between your bands
 
-> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PR 3.1); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PRs 3.1, 3.2); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
@@ -109,6 +109,17 @@
     or clears it otherwise, so **Reset transposition** follows the copied
     chords. If the key is changed by hand afterwards, or the copy didn't
     touch the key, `original_key` is left as it was.
+13. **A suggestion says what it brings, or isn't shown** (PR 3.2, both
+    forms). Origin: "First Date" was in two bands with only its title and
+    artist; the panel offered it and Fill empty fields did nothing, with no
+    reason given. Each suggestion now lists what copying it would **add**
+    (fields the form has blank) and **change** (fields with a different
+    value), most useful first (lyrics, chords, key, tempo, duration…), four
+    names at most plus a count; title and artist don't count (the match is
+    on them). A suggestion with nothing to add or change, or whose full row
+    hasn't loaded, isn't shown; with none left the panel isn't either. In
+    the edit modal Fill empty fields is disabled when nothing would be
+    added. The new-song form keeps the suggestion it just used (Copied).
 
 ## 3. Acceptance criteria
 
@@ -158,6 +169,9 @@
   nothing.
 - **AC16** Replacing the key and chords from a transposed source and
   saving: **Reset transposition** goes back to the source's original key.
+- **AC17** A version of the song in another band that has nothing the form
+  lacks or differs from (only title and artist) isn't suggested; every
+  suggestion shown says what it adds and what it changes.
 
 ## 4. Design
 
@@ -193,6 +207,7 @@
 | Panel actions | `SongCopySuggestions` gets `mode: "add" \| "edit"`: Use in the new-song form, **Fill empty fields** + **Replace all** in the edit modal; no duplicate warning in `edit` |
 | Reads + wiring | `useOtherBandsSongMatches` (`src/hooks/`, the new-song form's reads moved into it): other bands' light rows once per opening (`getSongsForBands`), matches on the title and artist, full rows via `getSongsByIds`. `EditSongModal.tsx` carries album, album art, Spotify URL and time signature; `UpdateSongInput.original_key` (`string \| null`) |
 | Tests | `src/components/__tests__/EditSongModalCopy.test.tsx` (jsdom, services mocked) |
+| What a copy brings (PR 3.2, pure) | `copyGain(form, song)` in `songCopy.ts` → `{ adds, changes }` (form field names, title/artist excluded); the hook puts it on each suggestion (`gain`, null until loaded) and `SongCopySuggestions` hides the empty ones and lists the fields (`songs.copy.fields.*`) |
 
 ## 5. Phases and PRs
 
@@ -224,14 +239,17 @@ exist in B → AC8–AC10; as guest of B → AC11.
 **Goal:** a song the band already has (in setlists, with sheet music) takes
 lyrics, chords, key or tempo from another band without being deleted and
 copied again.
-**Closes:** AC12–AC16.
+**Closes:** AC12–AC17.
 **Validate (manual):** in band B, open Edit song on a song that A has with
 chords and B lacks them → AC12; Fill empty fields, check that B's own
 values stayed, Save → AC13, AC15 (still in its setlist, PDFs and timings
 intact); on another song Replace all from a transposed source, Save, Reset
 transposition → AC14, AC16; open, fill, Cancel → AC15.
 
-- **PR 3.1** — everything in §4 Phase 3.
+- **PR 3.1** — everything in §4 Phase 3 but `copyGain`.
+- **PR 3.2** — §2.13: what each suggestion adds or changes, and no
+  suggestion that brings nothing (AC17). Validate: Edit song on "First
+  Date" (only title and artist in your other bands) shows no panel.
 
 ## 6. Not in scope (possible follow-ups)
 
