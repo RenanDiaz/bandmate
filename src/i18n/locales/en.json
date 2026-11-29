@@ -357,7 +357,12 @@
       "bpm": "{{tempo}} BPM",
       "copiedHint": "Filled from {{band}}. Line timings, sheet music and the backing-track setting aren't copied. Check the fields before saving.",
       "duplicate": "Already in this band: {{song}}",
-      "useError": "Couldn't load that song. Try again."
+      "useError": "Couldn't load that song. Try again.",
+      "fillEmpty": "Fill empty fields",
+      "fillEmptyAria": "Fill this song's empty fields from {{band}}",
+      "replaceAll": "Replace all",
+      "replaceAllAria": "Replace this song's fields with {{band}}'s",
+      "editHint": "Filled from {{band}}. Nothing changes until you save; this song keeps its setlists, sheet music and line timings."
     },
     "copyFromBand": {
       "open": "Copy from another band",

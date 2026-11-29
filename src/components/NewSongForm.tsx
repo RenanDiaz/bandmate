@@ -1,24 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IsoCodeOptions } from "./IsoCodeOptions";
 import { normalizeToCode } from "../lib/isoCodes";
-import {
-  createSong,
-  getSongsByIds,
-  getSongsForBands,
-  type CreateSongInput,
-  type Song,
-  type SongMatchRow,
-} from "../services/songsService";
+import { createSong, type CreateSongInput, type Song } from "../services/songsService";
 import { metadataService } from "../services/metadataService";
 import styled from "styled-components";
 import { theme } from "../theme";
 import { useToast } from "../context/useToast";
-import { useBandContext } from "../context/useBandContext";
-import { useLatest } from "../hooks/useLatest";
-import { findDuplicateSong, findSongMatches } from "../utils/songMatch";
+import { useOtherBandsSongMatches } from "../hooks/useOtherBandsSongMatches";
+import { findDuplicateSong } from "../utils/songMatch";
 import { copiedKeyOf, fillFormFromSong, originalKeyToSave, type CopiedKey } from "../utils/songCopy";
-import { SongCopySuggestions, type CopySuggestion } from "./songs/SongCopySuggestions";
+import { SongCopySuggestions } from "./songs/SongCopySuggestions";
 import { Select } from "./ui/Select";
 
 interface Props {
@@ -38,7 +30,6 @@ interface CopiedFrom {
 export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
   const { t } = useTranslation();
   const toast = useToast();
-  const { bands } = useBandContext();
   const [formData, setFormData] = useState({
     title: "",
     artist: "",
@@ -66,69 +57,13 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
   const [metadataFetched, setMetadataFetched] = useState(false);
 
   // Copy from your other bands (docs/specs/copy-songs-between-bands.md).
-  const otherBandIds = useMemo(
-    () => bands.filter((band) => band.id !== bandId).map((band) => band.id).sort((a, b) => a - b),
-    [bands, bandId]
-  );
-  const otherBandKey = otherBandIds.join(",");
-  const bandNameById = useMemo(() => new Map(bands.map((band) => [band.id, band.name])), [bands]);
-  // Keyed by the band ids they were read for, so a band switch never shows stale rows.
-  const [otherSongsRead, setOtherSongsRead] = useState<{ key: string; rows: SongMatchRow[] } | null>(null);
-  const otherSongs = useMemo(
-    () => (otherSongsRead?.key === otherBandKey ? otherSongsRead.rows : []),
-    [otherSongsRead, otherBandKey]
-  );
-  const [fullRows, setFullRows] = useState<Record<string, Song>>({});
-  const fullRowsRef = useLatest(fullRows);
-  const [copiedFrom, setCopiedFrom] = useState<CopiedFrom | null>(null);
-  const [loadingCopyId, setLoadingCopyId] = useState<string | null>(null);
-
-  // One light read of the other bands' songs each time the form opens; users
-  // with one band never make it. A failure only hides the suggestions (§2.9).
-  useEffect(() => {
-    if (!isExpanded || otherBandKey === "") return;
-    let cancelled = false;
-    getSongsForBands(otherBandKey.split(",").map(Number))
-      .then((rows) => {
-        if (!cancelled) setOtherSongsRead({ key: otherBandKey, rows });
-      })
-      .catch((error) => {
-        console.warn("Could not load your other bands' songs:", error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isExpanded, otherBandKey]);
-
-  const matches = useMemo(
-    () => findSongMatches(formData.title, formData.artist, otherSongs),
-    [formData.title, formData.artist, otherSongs]
-  );
-  const matchKey = matches.map((match) => match.song.id).join(",");
-
-  // Full rows of the shown suggestions: what they carry, and the copy itself.
-  useEffect(() => {
-    const missing = matchKey ? matchKey.split(",").filter((id) => !fullRowsRef.current[id]) : [];
-    if (missing.length === 0) return;
-    getSongsByIds(missing)
-      .then((rows) => setFullRows((prev) => ({ ...prev, ...Object.fromEntries(rows.map((row) => [row.id, row])) })))
-      .catch(() => {
-        // Quiet: the suggestion shows without what it carries; Use retries.
-      });
-  }, [matchKey, fullRowsRef]);
-
-  const suggestions: CopySuggestion[] = matches.map(({ song }) => {
-    const full = fullRows[song.id];
-    return {
-      id: song.id,
-      bandName: bandNameById.get(song.band_id) ?? "",
-      title: song.title,
-      artist: song.artist,
-      key: song.key,
-      tempo: song.tempo,
-      carries: full ? { lyrics: Boolean(full.lyrics?.trim()), chords: Boolean(full.chords?.trim()) } : null,
-    };
+  const { suggestions, loadingId: loadingCopyId, loadSource } = useOtherBandsSongMatches({
+    bandId,
+    title: formData.title,
+    artist: formData.artist,
+    enabled: isExpanded,
   });
+  const [copiedFrom, setCopiedFrom] = useState<CopiedFrom | null>(null);
 
   const duplicate = useMemo(
     () => findDuplicateSong(formData.title, formData.artist, bandSongs),
@@ -136,26 +71,13 @@ export const NewSongForm = ({ bandId, bandSongs, onSongCreated }: Props) => {
   );
 
   const handleUseCopy = async (id: string) => {
-    let row: Song | undefined = fullRows[id];
-    if (!row) {
-      setLoadingCopyId(id);
-      try {
-        row = (await getSongsByIds([id]))[0];
-      } catch {
-        row = undefined;
-      } finally {
-        setLoadingCopyId(null);
-      }
-      if (!row) {
-        toast.error(t("songs.copy.useError"));
-        return;
-      }
-      const loaded = row;
-      setFullRows((prev) => ({ ...prev, [id]: loaded }));
+    const source = await loadSource(id);
+    if (!source) {
+      toast.error(t("songs.copy.useError"));
+      return;
     }
-    const source = row;
-    setFormData((prev) => fillFormFromSong(prev, source));
-    setCopiedFrom({ id, bandName: bandNameById.get(source.band_id) ?? "", key: copiedKeyOf(source) });
+    setFormData((prev) => fillFormFromSong(prev, source.song));
+    setCopiedFrom({ id, bandName: source.bandName, key: copiedKeyOf(source.song) });
     setMetadataFetched(false);
   };
 

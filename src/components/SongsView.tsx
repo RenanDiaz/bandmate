@@ -455,6 +455,8 @@ const HeaderActions = styled.div`
   @media (max-width: ${theme.breakpoints.md}) {
     width: 100%;
     flex-direction: row;
+    /* On a narrow phone the buttons go under the count instead of overflowing. */
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
   }
@@ -539,7 +541,7 @@ const StatsCard = styled.div`
   min-width: 140px;
 
   @media (max-width: ${theme.breakpoints.md}) {
-    width: 100%;
+    flex: 1 1 140px;
   }
 `;
 

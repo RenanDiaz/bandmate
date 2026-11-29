@@ -5,9 +5,13 @@ import { theme } from "../../theme";
 /**
  * Under the new-song form's title: the same song in the user's other bands,
  * with a Use button, and a warning when this band already has it
- * (docs/specs/copy-songs-between-bands.md §2.6–§2.8). Presentational: the form
- * owns the reads and the copy.
+ * (docs/specs/copy-songs-between-bands.md §2.6–§2.8). In the edit modal
+ * (`mode="edit"`, §2.11) each suggestion has Fill empty fields and Replace
+ * all instead. Presentational: the form owns the reads and the copy.
  */
+
+/** How a suggestion fills the form: every field it has, or only blank ones. */
+export type CopyHow = "replace" | "fillEmpty";
 
 export interface CopySuggestion {
   id: string;
@@ -21,6 +25,8 @@ export interface CopySuggestion {
 }
 
 interface Props {
+  /** `add`: the new-song form (Use). `edit`: the edit modal (Fill empty / Replace all). */
+  mode?: "add" | "edit";
   suggestions: CopySuggestion[];
   /** The suggestion last used, shown as copied. */
   copiedId: string | null;
@@ -31,12 +37,13 @@ interface Props {
   /** The suggestion whose full row is loading after a tap on Use. */
   loadingId: string | null;
   disabled: boolean;
-  onUse: (id: string) => void;
+  onUse: (id: string, how: CopyHow) => void;
 }
 
 const songLabel = (title: string, artist?: string | null) => (artist ? `${title} — ${artist}` : title);
 
 export function SongCopySuggestions({
+  mode = "add",
   suggestions,
   copiedId,
   copiedBandName,
@@ -72,6 +79,8 @@ export function SongCopySuggestions({
                 s.carries?.chords ? t("songs.copy.chords") : null,
               ].filter(Boolean);
               const copied = s.id === copiedId;
+              const busy = disabled || loadingId !== null;
+              const spinner = loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>;
               return (
                 <Row key={s.id}>
                   <RowText>
@@ -83,7 +92,28 @@ export function SongCopySuggestions({
                       ))}
                     </RowMeta>
                   </RowText>
-                  {copied ? (
+                  {mode === "edit" ? (
+                    <Actions>
+                      <UseButton
+                        type="button"
+                        onClick={() => onUse(s.id, "fillEmpty")}
+                        disabled={busy}
+                        aria-label={t("songs.copy.fillEmptyAria", { band: s.bandName })}
+                      >
+                        {spinner}
+                        {t("songs.copy.fillEmpty")}
+                      </UseButton>
+                      <UseButton
+                        type="button"
+                        $quiet
+                        onClick={() => onUse(s.id, "replace")}
+                        disabled={busy}
+                        aria-label={t("songs.copy.replaceAllAria", { band: s.bandName })}
+                      >
+                        {t("songs.copy.replaceAll")}
+                      </UseButton>
+                    </Actions>
+                  ) : copied ? (
                     <Copied>
                       <i className="bi bi-check-circle-fill" aria-hidden="true"></i>
                       {t("songs.copy.used")}
@@ -91,11 +121,11 @@ export function SongCopySuggestions({
                   ) : (
                     <UseButton
                       type="button"
-                      onClick={() => onUse(s.id)}
-                      disabled={disabled || loadingId !== null}
+                      onClick={() => onUse(s.id, "replace")}
+                      disabled={busy}
                       aria-label={t("songs.copy.useAria", { song: s.title, band: s.bandName })}
                     >
-                      {loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>}
+                      {spinner}
                       {t("songs.copy.use")}
                     </UseButton>
                   )}
@@ -109,7 +139,7 @@ export function SongCopySuggestions({
       {copiedBandName && (
         <Hint>
           <i className="bi bi-info-circle" aria-hidden="true"></i>
-          {t("songs.copy.copiedHint", { band: copiedBandName })}
+          {t(mode === "edit" ? "songs.copy.editHint" : "songs.copy.copiedHint", { band: copiedBandName })}
         </Hint>
       )}
     </Wrapper>
@@ -161,6 +191,7 @@ const List = styled.ul`
 
 const Row = styled.li`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: ${theme.space[3]};
@@ -190,17 +221,27 @@ const BandName = styled.span`
   color: var(--color-text-secondary);
 `;
 
-const UseButton = styled.button`
+const Actions = styled.div`
+  /* Both buttons stay on one line; the pair moves under the title when narrow. */
+  flex: 0 0 auto;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${theme.space[2]};
+  margin-left: auto;
+`;
+
+const UseButton = styled.button<{ $quiet?: boolean }>`
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: ${theme.space[1]};
   min-height: 36px;
-  padding: ${theme.space[1]} ${theme.space[4]};
+  padding: ${theme.space[1]} ${theme.space[3]};
   background: transparent;
-  border: 1px solid ${theme.colors.brand.primary};
+  border: 1px solid ${({ $quiet }) => ($quiet ? "var(--color-border)" : theme.colors.brand.primary)};
   border-radius: ${theme.radius.base};
-  color: ${theme.colors.brand.primary};
+  color: ${({ $quiet }) => ($quiet ? "var(--color-text-secondary)" : theme.colors.brand.primary)};
   font-size: ${theme.fontSizes.bodySm};
   font-weight: ${theme.fontWeights.semibold};
   cursor: pointer;

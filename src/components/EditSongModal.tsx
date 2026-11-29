@@ -13,6 +13,9 @@ import { normalizeToCode, toSelectValue } from "../lib/isoCodes";
 import { useToast } from "../context/useToast";
 import { isPermissionDenied } from "../services/permissionError";
 import { Select } from "./ui/Select";
+import { SongCopySuggestions, type CopyHow } from "./songs/SongCopySuggestions";
+import { useOtherBandsSongMatches } from "../hooks/useOtherBandsSongMatches";
+import { editedKeyOf, fillFormFromSong, originalKeyOnEdit, type EditedKey } from "../utils/songCopy";
 
 interface Props {
   song: Song | null;
@@ -27,6 +30,11 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
   const [formData, setFormData] = useState({
     title: "",
     artist: "",
+    // Not shown in the modal; kept so a copy from another band can fill them.
+    album: "",
+    albumArt: "",
+    spotifyUrl: "",
+    timeSignature: "",
     lyrics: "",
     chords: "",
     key: "",
@@ -49,12 +57,25 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
   const [metadataFetched, setMetadataFetched] = useState(false);
   const [isTimingSyncOpen, setIsTimingSyncOpen] = useState(false);
   const [isLineSyncOpen, setIsLineSyncOpen] = useState(false);
+  // Fill from your other bands (docs/specs/copy-songs-between-bands.md §2.11).
+  const [copiedFrom, setCopiedFrom] = useState<{ id: string; bandName: string } | null>(null);
+  const [editedKey, setEditedKey] = useState<EditedKey | null>(null);
+  const { suggestions, loadingId: loadingCopyId, loadSource } = useOtherBandsSongMatches({
+    bandId: song?.band_id ?? 0,
+    title: formData.title,
+    artist: formData.artist,
+    enabled: isOpen && song !== null,
+  });
 
   useEffect(() => {
     if (song) {
       setFormData({
         title: song.title,
         artist: song.artist || "",
+        album: song.album || "",
+        albumArt: song.album_art || "",
+        spotifyUrl: song.spotify_url || "",
+        timeSignature: song.time_signature?.toString() || "",
         lyrics: song.lyrics || "",
         chords: song.chords || "",
         key: song.key || "",
@@ -92,8 +113,22 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
       // Reset metadata button state when switching songs
       setMetadataFetched(false);
       setIsFetchingMetadata(false);
+      setCopiedFrom(null);
+      setEditedKey(null);
     }
   }, [song]);
+
+  const handleCopy = async (id: string, how: CopyHow) => {
+    const source = await loadSource(id);
+    if (!source) {
+      toast.error(t("songs.copy.useError"));
+      return;
+    }
+    const next = fillFormFromSong(formData, source.song, { onlyEmpty: how === "fillEmpty" });
+    if (next.key !== formData.key) setEditedKey(editedKeyOf(source.song));
+    setFormData(next);
+    setCopiedFrom({ id, bandName: source.bandName });
+  };
 
   const handleFetchMetadata = async () => {
     if (!formData.title.trim()) {
@@ -176,9 +211,14 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
       await onSave(song.id, {
         title: formData.title.trim(),
         artist: formData.artist.trim() || undefined,
+        album: formData.album.trim() || undefined,
+        album_art: formData.albumArt.trim() || undefined,
+        spotify_url: formData.spotifyUrl.trim() || undefined,
+        time_signature: formData.timeSignature ? parseInt(formData.timeSignature, 10) : undefined,
         lyrics: formData.lyrics.trim() || undefined,
         chords: formData.chords.trim() || undefined,
         key: formData.key.trim() || undefined,
+        original_key: originalKeyOnEdit(editedKey, formData.key),
         tempo: formData.tempo ? parseInt(formData.tempo, 10) : undefined,
         duration: formData.duration ? parseInt(formData.duration, 10) : undefined,
         release_date: formData.releaseDate.trim() || undefined,
@@ -244,6 +284,17 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
               />
             </FormGroup>
           </FormRow>
+
+          <SongCopySuggestions
+            mode="edit"
+            suggestions={suggestions}
+            copiedId={copiedFrom?.id ?? null}
+            copiedBandName={copiedFrom?.bandName ?? null}
+            duplicate={null}
+            loadingId={loadingCopyId}
+            disabled={isSaving}
+            onUse={handleCopy}
+          />
 
           {metadataService.isAvailable() && (
             <MetadataSection>

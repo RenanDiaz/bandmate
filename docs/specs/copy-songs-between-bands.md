@@ -1,14 +1,15 @@
 # Spec: Copy songs between your bands
 
-> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PR 3.1); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
 > **Scope:** while adding a song, offer the same song from another of the
 > user's bands and fill the form from it (lyrics, chords, key, tempo…);
 > warn when the song already exists in this band; copy many songs from
-> another band at once from the library. No migration, no Edge Function.
-> Two phases, two PRs.
+> another band at once from the library; fill a song the band already has
+> (in setlists, with sheet music) from another band without replacing it.
+> No migration, no Edge Function. Three phases, three PRs.
 
 ## 1. Where it stands today
 
@@ -84,6 +85,30 @@
     song in one `insert([...])` (one round-trip, all or nothing). A song
     already in the target (same matcher) is shown as "Already here",
     unchecked by default, and can still be checked.
+11. **Phase 3 fills the song you already have, in place.** Origin: a song
+    already in band B (in a setlist, with sheet music) lacks the chords
+    band A has; deleting it and copying A's loses its setlist entries,
+    sheet music, line timings and members' preferences. So the edit modal
+    (`EditSongModal`, from the library, the setlist detail and the setlist
+    editor) shows the same "In your other bands" panel, matched on the
+    song's title and artist when it opens, with no button to press. It is
+    not merged into **Fetch metadata**: that button overwrites fields with
+    Spotify / MusicBrainz answers, and with up to three band versions the
+    user has to pick one. Two actions per suggestion:
+    - **Fill empty fields** copies only what the song lacks (§2.4 fields,
+      a field counts as empty when blank); nothing it has changes.
+    - **Replace all** copies every §2.4 field the source has, like the
+      new-song form (§2.6).
+    Nothing is saved until **Save**; **Cancel** drops it. The row stays the
+    same song: id, setlist entries, sheet music, `timing_data`,
+    `has_backing_tracks` and preferences are untouched. Album, album art,
+    Spotify URL and time signature, which the modal doesn't show, are
+    carried and saved with the rest.
+12. **Phase 3 `original_key`.** When a copy changes the key field, saving
+    with that key writes the source's `original_key` if it was transposed,
+    or clears it otherwise, so **Reset transposition** follows the copied
+    chords. If the key is changed by hand afterwards, or the copy didn't
+    touch the key, `original_key` is left as it was.
 
 ## 3. Acceptance criteria
 
@@ -120,6 +145,20 @@
   copied". A failure toasts an error and copies nothing.
 - **AC11** Guests of the current band don't see the action.
 
+### Phase 3
+
+- **AC12** Opening **Edit song** on a song that exists in another of my
+  bands shows "In your other bands" with that song (band, key, BPM, lyrics,
+  chords), from the library, the setlist detail and the setlist editor.
+- **AC13** **Fill empty fields** fills only the fields the song lacks;
+  every field it had keeps its value.
+- **AC14** **Replace all** fills every field the source has.
+- **AC15** After **Save**, the song keeps its place in its setlists, its
+  sheet music, line timings and backing-track flag; **Cancel** changes
+  nothing.
+- **AC16** Replacing the key and chords from a transposed source and
+  saving: **Reset transposition** goes back to the source's original key.
+
 ## 4. Design
 
 ### Phase 1
@@ -144,6 +183,16 @@
 | Dialog | `src/components/songs/CopySongsFromBandModal.tsx`: band select (other bands from `BandContext.bands`, by name), light rows via `getSongsForBands`, search on title + artist (`normalizeForMatch`), sorted by normalized title, checkboxes + Select all (skips songs already here), "Already here" from `findDuplicateSong`; full rows via `getSongsByIds` only on Copy |
 | Entry point | `SongsView.tsx`, next to **Import sheet music** |
 | Tests | `src/components/songs/__tests__/CopySongsFromBandModal.test.tsx` (jsdom, services mocked) |
+
+### Phase 3
+
+| Piece | Where |
+|-------|-------|
+| Fill / replace (pure) | `fillFormFromSong(form, song, { onlyEmpty })` in `src/utils/songCopy.ts` (one field table for both forms; language and country through `toSelectValue`) → `songCopy.test.ts` |
+| `original_key` on edit (pure) | `editedKeyOf(song)` / `originalKeyOnEdit(copied, formKey)` in `songCopy.ts`: the key pair a copy brought (`null` original = clear), and what to save (`undefined` leaves it) |
+| Panel actions | `SongCopySuggestions` gets `mode: "add" \| "edit"`: Use in the new-song form, **Fill empty fields** + **Replace all** in the edit modal; no duplicate warning in `edit` |
+| Reads + wiring | `useOtherBandsSongMatches` (`src/hooks/`, the new-song form's reads moved into it): other bands' light rows once per opening (`getSongsForBands`), matches on the title and artist, full rows via `getSongsByIds`. `EditSongModal.tsx` carries album, album art, Spotify URL and time signature; `UpdateSongInput.original_key` (`string \| null`) |
+| Tests | `src/components/__tests__/EditSongModalCopy.test.tsx` (jsdom, services mocked) |
 
 ## 5. Phases and PRs
 
@@ -170,13 +219,25 @@ exist in B → AC8–AC10; as guest of B → AC11.
 
 - **PR 2.1** — everything in §4 Phase 2.
 
+### Phase 3 — Fill a song you already have
+
+**Goal:** a song the band already has (in setlists, with sheet music) takes
+lyrics, chords, key or tempo from another band without being deleted and
+copied again.
+**Closes:** AC12–AC16.
+**Validate (manual):** in band B, open Edit song on a song that A has with
+chords and B lacks them → AC12; Fill empty fields, check that B's own
+values stayed, Save → AC13, AC15 (still in its setlist, PDFs and timings
+intact); on another song Replace all from a transposed source, Save, Reset
+transposition → AC14, AC16; open, fill, Cancel → AC15.
+
+- **PR 3.1** — everything in §4 Phase 3.
+
 ## 6. Not in scope (possible follow-ups)
 
 - **Copy the sheet music too.** Storage `copy()` into the target band's
   path plus new `song_sheet_music` rows; needs a check of the Storage
   policies for the source path.
-- **Fill an existing song from another band** (EditSongModal): useful when
-  B's copy lacks chords that A has; same matcher and field selection.
 - **Copy line timings** when the lyrics are copied unchanged.
 - **A shared cache of external metadata** (Spotify / MusicBrainz results
   by `spotify_url`) to save lookups. It stores outside answers, not band
