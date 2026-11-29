@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { noIosZoom } from "./ui/fields";
+import { noIosZoom, selectChevron } from "./ui/fields";
 import { DEFAULT_FILTERS, DEFAULT_SHEET_MUSIC_FILTER } from "../utils/songFilters";
 import type { SortOption, FilterField, FilterState, FilterOptions, SheetMusicFilter } from "../utils/songFilters";
 
@@ -301,7 +301,7 @@ const SortSelect = styled.select`
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
-  padding: ${theme.space[3]} ${theme.space[4]};
+  padding: ${theme.space[3]};
   border-radius: ${theme.radius.base};
   font-size: ${theme.fontSizes.bodySm};
   ${noIosZoom}
@@ -310,6 +310,7 @@ const SortSelect = styled.select`
   transition: all ${theme.transitions.fast} ease;
   font-family: ${theme.fonts.sans};
   min-width: 160px;
+  ${selectChevron(theme.space[3])}
 
   &:focus {
     outline: none;
@@ -356,7 +357,8 @@ const FilterToggleButton = styled.button<{ $active: boolean }>`
   }
 
   @media (max-width: ${theme.breakpoints.md}) {
-    flex: 1;
+    /* Its own width: the sort select takes the rest, so its label fits. */
+    flex: 0 0 auto;
     justify-content: center;
   }
 `;
