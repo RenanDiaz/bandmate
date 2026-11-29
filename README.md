@@ -158,6 +158,10 @@ npm run icons    # Regenerate PWA icons
 npm run vapid-keys # Print a VAPID key pair for push notifications
 ```
 
+`npm install` also runs `postinstall` (`patch-package`), which applies the
+patches in `patches/` (today, one line in react-popper so reactstrap menus
+open in place under React 19's StrictMode in `npm run dev`).
+
 Always build with `npm run build` — a bare `vite build` skips the landing
 prerender and the precache check (which fails the build if a shell file would
 be missing offline). See [docs/guides/landing-seo.md](docs/guides/landing-seo.md).
