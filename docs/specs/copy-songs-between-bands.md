@@ -1,0 +1,183 @@
+# Spec: Copy songs between your bands
+
+> **Status:** draft · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Origin:** "¿tiene sentido agregar la propia base de datos como un source
+> de metadata para las canciones?" Answer: only within the bands the user
+> belongs to (see §2.1).
+> **Scope:** while adding a song, offer the same song from another of the
+> user's bands and fill the form from it (lyrics, chords, key, tempo…);
+> warn when the song already exists in this band; copy many songs from
+> another band at once from the library. No migration, no Edge Function.
+> Two phases, two PRs.
+
+## 1. Where it stands today
+
+- `NewSongForm` (in `/songs`, shown when `canEdit`) fills its fields from
+  outside sources only: **Fetch metadata** → `metadataService`
+  (Spotify via `spotify-metadata`, MusicBrainz/AcousticBrainz, Lyrics.ovh).
+  None of them give chords, and lyrics often miss.
+- Musicians who play in several bands retype or copy-paste the same song's
+  lyrics, chords, key and tempo into each band by hand.
+- Nothing warns when a song with the same title already exists in the band;
+  duplicates are found later in the library.
+- RLS already lets a user read every song of every band they are in
+  (`Band members can view band songs`, any role, guest included; the legacy
+  `Users can view their band songs` adds the bands they own).
+  `BandContext.bands` lists those bands.
+
+## 2. Decisions
+
+1. **Only the user's own bands are a source.** Never songs of bands the
+   user isn't in. Lyrics and chords a band transcribed are its work, key,
+   tempo and duration describe *its* version (key is often transposed for
+   its singer: `original_key`), and sharing user-entered lyrics across
+   tenants would make Bandmate a lyrics database. Within the user's bands
+   RLS already allows the read, so there is no `SECURITY DEFINER` function
+   and no new policy.
+2. **Any role in the source band, edit rights in the target.** A guest can
+   already read a band's songs and copy them by hand, so a guest of band A
+   who is a member of band B may copy A's songs into B. The target needs
+   `canEditContent` (the form and the Phase 2 action are only shown then,
+   and the `songs` INSERT policy re-checks it).
+3. **A copy, not a link.** The new row has no reference to the one it came
+   from and never follows its changes: each band rehearses its own
+   version. No migration.
+4. **What is copied.** title, artist, album, album_art, release_date,
+   spotify_url, lyrics, chords, key, original_key, tempo, duration,
+   time_signature, popularity, energy, danceability, tags, language,
+   country.
+   **Not copied:** `timing_data` (line timings are tied to the source
+   band's recording and backing track), sheet music PDFs and their
+   preferences (Storage paths are per band: a follow-up, §6),
+   `has_backing_tracks` (the flag describes the source band's setup; local
+   backing tracks are mapped per song id on each device anyway), setlist
+   notes, created_at / user_id (the copier becomes the author).
+5. **Copying `original_key`.** When the source was transposed
+   (`original_key` set and different from `key`), the copy keeps both, so
+   **Reset transposition** in the target goes back to the same original
+   key. `CreateSongInput` gains `original_key`; the form does not show it
+   and drops it if the user changes the key field by hand after the copy
+   (the chords no longer match a transposition the copy didn't make).
+6. **Fill, then the user saves.** "Use" in the form fills the fields; the
+   user can edit them and nothing is created until **Add song**. Values
+   from the source replace the form's, except fields the source leaves
+   empty (same rule as Fetch metadata, the other way round). The copy can
+   be followed by Fetch metadata to complete what the source lacks.
+7. **Matching by title, strict, in memory.** One read of the other bands'
+   songs (light columns) when the form opens; matching runs on each
+   keystroke without the network. A candidate needs a title similarity of
+   at least `SONG_MATCH_THRESHOLD` (0.85) on `normalizeForMatch` (accents,
+   case, punctuation ignored) and at least 3 typed characters; ranked by
+   title score, then by artist agreement when both have one; at most 3
+   shown. A different artist doesn't hide a candidate (covers are common)
+   but ranks it lower and shows its artist. The same function, run against
+   the current band's songs, gives the duplicate warning (§2.8).
+8. **Duplicate warning, never a block.** If the typed title (and artist,
+   when typed) matches a song already in this band, the form shows
+   "Already in this band: *Title* — *Artist*". Saving is still allowed
+   (two versions of a song are legitimate).
+9. **Failures are quiet.** If the other bands' songs can't be read, the
+   suggestions don't appear (no toast), like the library's sheet-music
+   summary. The form works as today. Users with one band never trigger the
+   read.
+10. **Phase 2 copies in one insert.** The bulk copy inserts every selected
+    song in one `insert([...])` (one round-trip, all or nothing). A song
+    already in the target (same matcher) is shown as "Already here",
+    unchecked by default, and can still be checked.
+
+## 3. Acceptance criteria
+
+### Phase 1
+
+- **AC1** In a band with edit rights, typing a title in **Add new song**
+  that matches a song of another of my bands shows, under the title, up to
+  3 suggestions: band name, title, artist, key, BPM and what it carries
+  (lyrics, chords).
+- **AC2** Tapping **Use** fills the form with the fields in §2.4; empty
+  source fields keep what I typed. Nothing is saved until **Add song**.
+- **AC3** The saved song has the copied lyrics, chords, key and tempo; if
+  the source was transposed, **Reset transposition** in the new band goes
+  back to the source's original key.
+- **AC4** The copy has no backing-track flag, no line timings and no sheet
+  music, and editing either song afterwards doesn't change the other.
+- **AC5** A title that matches a song already in this band shows "Already
+  in this band"; I can still save.
+- **AC6** With only one band, or when the read fails, the form behaves as
+  today (no suggestions, no toast, no console error beyond the failed
+  request).
+- **AC7** As a guest in band A and a member of band B, A's songs appear as
+  suggestions in B. Songs of a band I'm not in never appear.
+
+### Phase 2
+
+- **AC8** In `/songs`, with edit rights and at least one other band, the
+  library's actions include **Copy songs from another band**.
+- **AC9** The dialog lets me pick one of my other bands, search its songs
+  and check several; songs already in this band are marked "Already here"
+  and start unchecked.
+- **AC10** **Copy N songs** adds them to this band with the fields in
+  §2.4, closes the dialog, refreshes the library and toasts "N songs
+  copied". A failure toasts an error and copies nothing.
+- **AC11** Guests of the current band don't see the action.
+
+## 4. Design
+
+### Phase 1
+
+| Piece | Where |
+|-------|-------|
+| Read of the other bands' songs, light columns (`id, band_id, title, artist, key, tempo`) | `getSongsForBands(bandIds, columns)` in `songsService.ts` (one `.in("band_id")`, `[]` without a round-trip for no ids) |
+| Full rows of the shown candidates (to show lyrics / chords and to copy) | existing `getSongsByIds(ids)`, called when the candidate set changes |
+| Matcher (pure) | `src/utils/songMatch.ts`: `findSongMatches(title, artist, songs, { limit })`, `SONG_MATCH_THRESHOLD`, reusing `normalizeForMatch` and `diceSimilarity` → `src/utils/__tests__/songMatch.test.ts` |
+| Fields to copy (pure) | `songCopyFields(song): CreateSongInput-shaped` in `src/utils/songCopy.ts` (§2.4, §2.5) → `src/utils/__tests__/songCopy.test.ts` |
+| `original_key` on create | `CreateSongInput.original_key` in `songsService.ts` |
+| Suggestions + duplicate warning (presentational) | `src/components/songs/SongCopySuggestions.tsx` → static render test |
+| Wiring | `NewSongForm.tsx` (loads on expand when `bands.length > 1`; receives the current band's songs from `SongsView` for the duplicate check, no second read) |
+| Texts | `songs.copy.*` in `en.json` / `es.json` |
+
+### Phase 2
+
+| Piece | Where |
+|-------|-------|
+| Bulk insert | `createSongs(inputs)` in `songsService.ts` (one insert, refused rows → `PermissionError` like `createSong`) |
+| Dialog | `src/components/songs/CopySongsFromBandModal.tsx`: band select (other bands from `BandContext.bands`), search (`filterBySearch`), checkboxes, "Already here" from `findSongMatches` against the current band |
+| Entry point | `SongsView.tsx`, next to **Import sheet music** |
+| Tests | DOM test of the modal (`// @vitest-environment jsdom`, services mocked) |
+
+## 5. Phases and PRs
+
+### Phase 1 — Suggest while adding
+
+**Goal:** adding a song you already have in another band takes one tap
+instead of retyping it, and the form warns about duplicates.
+**Closes:** AC1–AC7.
+**Validate (manual):** with an account in two bands (one of them as
+guest), add in band B a song that exists in A (with transposed chords) →
+AC1–AC4; type a title already in B → AC5; with a one-band account and with
+the request blocked in DevTools → AC6; AC7 with the guest band as source.
+
+- **PR 1.1** — everything in §4 Phase 1, with unit tests for the matcher
+  and the field selection.
+
+### Phase 2 — Copy many at once
+
+**Goal:** a new band (or a side project) starts with the repertoire of
+another band in one step.
+**Closes:** AC8–AC11.
+**Validate (manual):** from B, copy 5 songs from A, two of which already
+exist in B → AC8–AC10; as guest of B → AC11.
+
+- **PR 2.1** — everything in §4 Phase 2.
+
+## 6. Not in scope (possible follow-ups)
+
+- **Copy the sheet music too.** Storage `copy()` into the target band's
+  path plus new `song_sheet_music` rows; needs a check of the Storage
+  policies for the source path.
+- **Fill an existing song from another band** (EditSongModal): useful when
+  B's copy lacks chords that A has; same matcher and field selection.
+- **Copy line timings** when the lyrics are copied unchanged.
+- **A shared cache of external metadata** (Spotify / MusicBrainz results
+  by `spotify_url`) to save lookups. It stores outside answers, not band
+  content, so §2.1 doesn't forbid it, but it is a different feature.
+- **Songs of bands you're not in:** ruled out by §2.1.
