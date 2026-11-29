@@ -1192,7 +1192,19 @@
     "notOnDevice": "Este PDF no está en este dispositivo.",
     "openError": "No se pudo abrir este PDF.",
     "tryAgain": "Intentar de nuevo",
-    "offlineViewerError": "No se pudo mostrar este PDF desde el dispositivo. Intenta de nuevo o elige otro PDF."
+    "offlineViewerError": "No se pudo mostrar este PDF desde el dispositivo. Intenta de nuevo o elige otro PDF.",
+    "edit": "Editar",
+    "editTitle": "Editar partitura",
+    "replaceFile": "Reemplazar archivo (opcional)",
+    "replaceDropOrClick": "Suelta aquí un PDF nuevo o haz clic para elegirlo",
+    "replaceKeeps": "El archivo nuevo conserva el lugar de este PDF en el orden, sus tiempos de página y la elección de quienes lo tienen como predeterminado.",
+    "checkingPages": "Revisando las páginas del PDF nuevo…",
+    "timingsWillDrop_one": "El PDF nuevo tiene {{count}} página: se quitarán los tiempos de las páginas {{pages}}. Todo lo demás se conserva.",
+    "timingsWillDrop_other": "El PDF nuevo tiene {{count}} páginas: se quitarán los tiempos de las páginas {{pages}}. Todo lo demás se conserva.",
+    "timingsDropped_one": "Se quitaron los tiempos de las páginas {{pages}}: el PDF nuevo tiene {{count}} página.",
+    "timingsDropped_other": "Se quitaron los tiempos de las páginas {{pages}}: el PDF nuevo tiene {{count}} páginas.",
+    "saveDetailsError": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
+    "replaceError": "No se pudo reemplazar el archivo. No se cambió nada. Inténtalo de nuevo."
   },
   "performance": {
     "chords": "Acordes",

@@ -20,11 +20,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { theme } from "../theme";
-import { uploadSheetMusic, deleteSheetMusicFile, getSheetMusicUrl } from "../services/sheetMusicStorageService";
+import { deleteSheetMusicFile, getSheetMusicUrl } from "../services/sheetMusicStorageService";
 import {
   getSheetMusicForSong,
-  createSheetMusic,
-  updateSheetMusic,
+  addSheetMusic,
+  updateSheetMusicDetails,
+  replaceSheetMusicFile,
   updateSheetMusicPageTimings,
   deleteSheetMusic,
   reorderSheetMusic,
@@ -35,6 +36,9 @@ import {
 import PageTimingSyncModal from "./PageTimingSyncModal";
 import { ConfirmModal } from "./ConfirmModal";
 import type { PageTiming } from "../services/songsService";
+import { isPermissionDenied } from "../services/permissionError";
+import { countPdfPages } from "../lib/pdfPageCount";
+import { trimPageTimings } from "../utils/pageTimings";
 
 interface SheetMusicUploadProps {
   songId: string;
@@ -469,12 +473,38 @@ const ErrorMessage = styled.div`
   gap: ${theme.space[2]};
 `;
 
+const NoticeMessage = styled.div`
+  color: ${theme.colors.dark.text.secondary};
+  font-size: ${theme.fontSizes.bodySm};
+  margin-top: ${theme.space[2]};
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+
+  i {
+    color: ${theme.colors.semantic.warning};
+  }
+`;
+
+const ReplaceHint = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: ${theme.space[2]};
+  font-size: ${theme.fontSizes.bodySm};
+  color: ${theme.colors.dark.text.secondary};
+
+  i {
+    margin-top: 2px;
+  }
+`;
+
 interface SortableSheetMusicRowProps {
   item: SheetMusic;
   canReorder: boolean;
   deleting: boolean;
   color: string;
   onSyncTimings: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
@@ -484,6 +514,7 @@ function SortableSheetMusicRow({
   deleting,
   color,
   onSyncTimings,
+  onEdit,
   onDelete,
 }: SortableSheetMusicRowProps) {
   const { t } = useTranslation();
@@ -532,6 +563,14 @@ function SortableSheetMusicRow({
         </IconButton>
         <IconButton
           type="button"
+          onClick={onEdit}
+          title={t("sheetMusic.edit")}
+          aria-label={t("sheetMusic.edit")}
+        >
+          <i className="bi bi-pencil" />
+        </IconButton>
+        <IconButton
+          type="button"
           onClick={onDelete}
           $variant="danger"
           disabled={deleting}
@@ -564,6 +603,14 @@ export default function SheetMusicUpload({
   const [name, setName] = useState("");
   const [instrument, setInstrument] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // The row being edited; null = adding a new PDF
+  const [editing, setEditing] = useState<SheetMusic | null>(null);
+  // Edit mode: pages whose timings the picked replacement file can't keep
+  const [droppedPages, setDroppedPages] = useState<number[]>([]);
+  const [pageCount, setPageCount] = useState<number | null>(null);
+  const [countingPages, setCountingPages] = useState(false);
+  const pickToken = useRef(0);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -631,6 +678,11 @@ export default function SheetMusicUpload({
     setName("");
     setInstrument("");
     setSelectedFile(null);
+    setEditing(null);
+    setDroppedPages([]);
+    setPageCount(null);
+    setCountingPages(false);
+    pickToken.current += 1;
     setError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -639,6 +691,16 @@ export default function SheetMusicUpload({
 
   const openModal = () => {
     resetModal();
+    setNotice(null);
+    setShowModal(true);
+  };
+
+  const openEditModal = (item: SheetMusic) => {
+    resetModal();
+    setNotice(null);
+    setEditing(item);
+    setName(item.name);
+    setInstrument(item.instrument ?? "");
     setShowModal(true);
   };
 
@@ -659,6 +721,23 @@ export default function SheetMusicUpload({
     setError(null);
     setSelectedFile(file);
 
+    if (editing) {
+      // Replacing: find out which page timings the new PDF can keep
+      setDroppedPages([]);
+      setPageCount(null);
+      if (editing.page_timings.length > 0) {
+        const token = ++pickToken.current;
+        setCountingPages(true);
+        void countPdfPages(file).then((count) => {
+          if (token !== pickToken.current) return;
+          setPageCount(count);
+          setDroppedPages(trimPageTimings(editing.page_timings, count).droppedPages);
+          setCountingPages(false);
+        });
+      }
+      return;
+    }
+
     // Auto-fill name from filename if empty
     if (!name) {
       const fileName = file.name.replace(/\.pdf$/i, "");
@@ -678,41 +757,50 @@ export default function SheetMusicUpload({
     if (file) handleFileSelect(file);
   };
 
-  const handleUpload = async () => {
-    if (!selectedFile || !name.trim()) return;
+  const detailsChanged =
+    editing !== null && (name.trim() !== editing.name || instrument !== (editing.instrument ?? ""));
+  const canSubmit = editing
+    ? !!name.trim() && (detailsChanged || !!selectedFile) && !countingPages
+    : !!selectedFile && !!name.trim();
+
+  const handleSubmit = async () => {
+    if (!canSubmit || uploading) return;
 
     setUploading(true);
     setError(null);
 
     try {
-      // Create the database entry first to get the ID
-      const sheetMusicEntry = await createSheetMusic({
-        song_id: songId,
-        name: name.trim(),
-        instrument: instrument || undefined,
-        file_url: "", // Will be updated after upload
-      });
+      if (editing) {
+        if (detailsChanged) {
+          await updateSheetMusicDetails(editing.id, { name: name.trim(), instrument });
+        }
+        let dropped: number[] = [];
+        if (selectedFile) {
+          const result = await replaceSheetMusicFile(editing, selectedFile, bandId, pageCount);
+          dropped = result.droppedTimingPages;
+        }
+        setNotice(
+          dropped.length > 0
+            ? t("sheetMusic.timingsDropped", { pages: dropped.join(", "), count: pageCount ?? 0 })
+            : null
+        );
+      } else if (selectedFile) {
+        await addSheetMusic(selectedFile, {
+          bandId,
+          songId,
+          name: name.trim(),
+          instrument: instrument || undefined,
+        });
+      }
 
-      // Upload the file
-      const result = await uploadSheetMusic(
-        selectedFile,
-        bandId,
-        songId,
-        sheetMusicEntry.id
-      );
-
-      // Update the entry with the file path
-      await updateSheetMusic(sheetMusicEntry.id, {
-        file_url: result.path,
-      });
-
-      // Reload the list
       await loadSheetMusic();
       closeModal();
       onUpdate?.();
     } catch (err) {
-      console.error("Upload failed:", err);
-      setError(t("sheetMusic.uploadError"));
+      console.error(editing ? "Save failed:" : "Upload failed:", err);
+      if (isPermissionDenied(err)) setError(t("common.noPermission"));
+      else if (editing) setError(selectedFile ? t("sheetMusic.replaceError") : t("sheetMusic.saveDetailsError"));
+      else setError(t("sheetMusic.uploadError"));
     } finally {
       setUploading(false);
     }
@@ -839,6 +927,7 @@ export default function SheetMusicUpload({
                   deleting={deleting === item.id}
                   color={getInstrumentColor(item.instrument)}
                   onSyncTimings={() => openTimingModal(item)}
+                  onEdit={() => openEditModal(item)}
                   onDelete={() => handleDelete(item)}
                 />
               ))}
@@ -854,7 +943,14 @@ export default function SheetMusicUpload({
         </ReorderHint>
       )}
 
-      {error && (
+      {notice && (
+        <NoticeMessage role="status">
+          <i className="bi bi-info-circle" />
+          {notice}
+        </NoticeMessage>
+      )}
+
+      {error && !showModal && (
         <ErrorMessage>
           <i className="bi bi-exclamation-triangle" />
           {error}
@@ -869,7 +965,7 @@ export default function SheetMusicUpload({
         <UploadModal onClick={closeModal}>
           <ModalContent onClick={(e) => e.stopPropagation()}>
             <ModalHeader>
-              <ModalTitle>{t("sheetMusic.upload")}</ModalTitle>
+              <ModalTitle>{editing ? t("sheetMusic.editTitle") : t("sheetMusic.upload")}</ModalTitle>
               <CloseButton type="button" onClick={closeModal}>
                 <i className="bi bi-x" />
               </CloseButton>
@@ -878,7 +974,7 @@ export default function SheetMusicUpload({
               onSubmit={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                handleUpload();
+                handleSubmit();
               }}
             >
             <ModalBody>
@@ -909,7 +1005,9 @@ export default function SheetMusicUpload({
               </FormGroup>
 
               <FormGroup>
-                <Label>{t("sheetMusic.file", "PDF File")} *</Label>
+                <Label>
+                  {editing ? t("sheetMusic.replaceFile") : <>{t("sheetMusic.file", "PDF File")} *</>}
+                </Label>
                 <UploadZone
                   $isDragging={isDragging}
                   $hasFile={!!selectedFile}
@@ -932,13 +1030,28 @@ export default function SheetMusicUpload({
                   {selectedFile ? (
                     <FileName>{selectedFile.name}</FileName>
                   ) : (
-                    <UploadText>{t("sheetMusic.dropOrClick", "Drop PDF here or click to select")}</UploadText>
+                    <UploadText>
+                      {editing
+                        ? t("sheetMusic.replaceDropOrClick")
+                        : t("sheetMusic.dropOrClick", "Drop PDF here or click to select")}
+                    </UploadText>
                   )}
                   <UploadHint>
                     {t("sheetMusic.pdfOnly")} • {t("sheetMusic.maxSize")}
                   </UploadHint>
                 </UploadZone>
               </FormGroup>
+
+              {editing && selectedFile && (
+                <ReplaceHint>
+                  <i className="bi bi-info-circle" />
+                  {countingPages
+                    ? t("sheetMusic.checkingPages")
+                    : droppedPages.length > 0
+                      ? t("sheetMusic.timingsWillDrop", { pages: droppedPages.join(", "), count: pageCount ?? 0 })
+                      : t("sheetMusic.replaceKeeps")}
+                </ReplaceHint>
+              )}
 
               {error && (
                 <ErrorMessage>
@@ -954,12 +1067,17 @@ export default function SheetMusicUpload({
               <Button
                 type="submit"
                 $variant="primary"
-                disabled={!selectedFile || !name.trim() || uploading}
+                disabled={!canSubmit || uploading}
               >
                 {uploading ? (
                   <>
                     <Spinner />
                     {t("sheetMusic.uploading", "Uploading...")}
+                  </>
+                ) : editing ? (
+                  <>
+                    <i className="bi bi-check-lg" />
+                    {t("common.save")}
                   </>
                 ) : (
                   <>
