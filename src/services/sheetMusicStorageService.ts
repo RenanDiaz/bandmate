@@ -5,67 +5,67 @@ import { PermissionError } from "./permissionError";
 const BUCKET_NAME = "sheet-music";
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
-export interface UploadResult {
-  path: string;
-  publicUrl: string;
+/**
+ * Storage path of a sheet music file: `{bandId}/{songId}/{id}.pdf`, or
+ * `{bandId}/{songId}/{id}-{version}.pdf` for a replaced file. A replacement
+ * always gets a new path: the offline store keys files by path and the update
+ * check compares `file_url`, so overwriting a path in place would leave every
+ * offline copy with the old PDF (docs/specs/sheet-music-management.md §2.1).
+ */
+export function sheetMusicPath(bandId: number, songId: string, id: string, version?: string): string {
+  return `${bandId}/${songId}/${id}${version ? `-${version}` : ""}.pdf`;
 }
 
-/**
- * Uploads a PDF file to Supabase Storage
- * Files are organized by band and song: {bandId}/{songId}/{sheetMusicId}.pdf
- */
-export async function uploadSheetMusic(
-  file: File,
-  bandId: number,
-  songId: string,
-  sheetMusicId: string
-): Promise<UploadResult> {
-  // Validate file type
+/** 8 random hex characters for a replaced file's path. */
+export function newFileVersion(): string {
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Rejects a file that isn't a PDF or is over the size limit. */
+export function validateSheetMusicFile(file: File): void {
   if (file.type !== "application/pdf") {
     throw new Error("Only PDF files are allowed");
   }
-
-  // Validate file size
   if (file.size > MAX_FILE_SIZE) {
     throw new Error("File size exceeds 50MB limit");
   }
+}
 
-  // Check user permission
+/**
+ * Uploads a PDF to `path` in the band's folder. Never overwrites: a path is
+ * written once (see `sheetMusicPath`).
+ */
+export async function uploadSheetMusicFile(file: File, bandId: number, path: string): Promise<void> {
+  validateSheetMusicFile(file);
+
   const hasPermission = await canUserEditContent(bandId);
   if (!hasPermission) {
     throw new PermissionError("song_sheet_music.upload");
   }
 
-  // Create file path: bandId/songId/sheetMusicId.pdf
-  const filePath = `${bandId}/${songId}/${sheetMusicId}.pdf`;
+  const { error } = await supabase.storage.from(BUCKET_NAME).upload(path, file, {
+    cacheControl: "3600",
+    upsert: false,
+    contentType: "application/pdf",
+  });
 
-  // Upload file (upsert to allow replacing existing file)
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET_NAME)
-    .upload(filePath, file, {
-      cacheControl: "3600",
-      upsert: true,
-      contentType: "application/pdf",
-    });
-
-  if (uploadError) {
-    console.error("Upload error:", uploadError);
-    throw new Error(`Failed to upload file: ${uploadError.message}`);
+  if (error) {
+    console.error("Upload error:", error);
+    throw new Error(`Failed to upload file: ${error.message}`);
   }
+}
 
-  // Get signed URL (valid for 1 year)
-  const { data: urlData, error: urlError } = await supabase.storage
-    .from(BUCKET_NAME)
-    .createSignedUrl(filePath, 60 * 60 * 24 * 365);
-
-  if (urlError) {
-    throw new Error(`Failed to get file URL: ${urlError.message}`);
+/** Removes a file and only logs a failure: an orphaned object costs storage, nothing else. */
+export async function removeSheetMusicFileQuietly(path: string): Promise<void> {
+  if (!path) return;
+  try {
+    const { error } = await supabase.storage.from(BUCKET_NAME).remove([path]);
+    if (error) console.warn("Could not remove sheet music file:", path, error);
+  } catch (err) {
+    console.warn("Could not remove sheet music file:", path, err);
   }
-
-  return {
-    path: filePath,
-    publicUrl: urlData.signedUrl,
-  };
 }
 
 /**

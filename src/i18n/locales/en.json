@@ -1192,7 +1192,19 @@
     "notOnDevice": "This PDF isn't on this device.",
     "openError": "Couldn't open this PDF.",
     "tryAgain": "Try again",
-    "offlineViewerError": "Couldn't show this PDF from the device. Try again or pick another PDF."
+    "offlineViewerError": "Couldn't show this PDF from the device. Try again or pick another PDF.",
+    "edit": "Edit",
+    "editTitle": "Edit sheet music",
+    "replaceFile": "Replace file (optional)",
+    "replaceDropOrClick": "Drop a new PDF here or click to select",
+    "replaceKeeps": "The new file keeps this PDF's place in the order, its page timings and everyone's choice of it as their default.",
+    "checkingPages": "Checking the new PDF's pages…",
+    "timingsWillDrop_one": "The new PDF has {{count}} page: the timings for pages {{pages}} will be removed. Everything else is kept.",
+    "timingsWillDrop_other": "The new PDF has {{count}} pages: the timings for pages {{pages}} will be removed. Everything else is kept.",
+    "timingsDropped_one": "Timings for pages {{pages}} were removed: the new PDF has {{count}} page.",
+    "timingsDropped_other": "Timings for pages {{pages}} were removed: the new PDF has {{count}} pages.",
+    "saveDetailsError": "Failed to save the changes. Please try again.",
+    "replaceError": "Failed to replace the file. Nothing was changed. Please try again."
   },
   "performance": {
     "chords": "Chords",

@@ -1,5 +1,14 @@
 import { supabase } from "../lib/supabaseClient";
 import type { PageTiming } from "./songsService";
+import { PermissionError, isRowFilteredError } from "./permissionError";
+import {
+  newFileVersion,
+  removeSheetMusicFileQuietly,
+  sheetMusicPath,
+  uploadSheetMusicFile,
+  validateSheetMusicFile,
+} from "./sheetMusicStorageService";
+import { trimPageTimings } from "../utils/pageTimings";
 
 export interface SheetMusic {
   id: string;
@@ -11,14 +20,6 @@ export interface SheetMusic {
   position: number;
   created_at: string;
   updated_at: string;
-}
-
-export interface CreateSheetMusicInput {
-  song_id: string;
-  name: string;
-  instrument?: string;
-  file_url: string;
-  position?: number;
 }
 
 export interface UpdateSheetMusicInput {
@@ -138,38 +139,119 @@ export async function getSheetMusicById(id: string): Promise<SheetMusic | null> 
   return data;
 }
 
-/**
- * Create a new sheet music entry
- */
-export async function createSheetMusic(
-  input: CreateSheetMusicInput
-): Promise<SheetMusic> {
-  // Get the next position if not provided
-  let position = input.position;
-  if (position === undefined) {
-    const existing = await getSheetMusicForSong(input.song_id);
-    position = existing.length;
-  }
+export interface AddSheetMusicInput {
+  bandId: number;
+  songId: string;
+  name: string;
+  instrument?: string;
+}
 
+/**
+ * Uploads a PDF and creates its row, in that order: the id is generated here,
+ * the file goes to `{bandId}/{songId}/{id}.pdf`, then the row is inserted with
+ * that id and path. A failed insert removes the uploaded file, so no row ever
+ * has an empty `file_url` (docs/specs/sheet-music-management.md §2.3).
+ */
+export async function addSheetMusic(file: File, input: AddSheetMusicInput): Promise<SheetMusic> {
+  validateSheetMusicFile(file);
+  const id = crypto.randomUUID();
+  const path = sheetMusicPath(input.bandId, input.songId, id);
+
+  await uploadSheetMusicFile(file, input.bandId, path);
+
+  try {
+    const existing = await getSheetMusicForSong(input.songId);
+    const { data, error } = await supabase
+      .from("song_sheet_music")
+      .insert({
+        id,
+        song_id: input.songId,
+        name: input.name,
+        instrument: input.instrument || null,
+        file_url: path,
+        position: existing.length,
+        page_timings: [],
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  } catch (err) {
+    console.error("Error creating sheet music:", err);
+    await removeSheetMusicFileQuietly(path);
+    throw err;
+  }
+}
+
+/**
+ * Renames a PDF and/or changes its instrument (empty clears it). A write RLS
+ * filtered out throws `PermissionError`.
+ */
+export async function updateSheetMusicDetails(
+  id: string,
+  details: { name: string; instrument?: string | null }
+): Promise<SheetMusic> {
   const { data, error } = await supabase
     .from("song_sheet_music")
-    .insert({
-      song_id: input.song_id,
-      name: input.name,
-      instrument: input.instrument,
-      file_url: input.file_url,
-      position,
-      page_timings: [],
-    })
+    .update({ name: details.name, instrument: details.instrument || null })
+    .eq("id", id)
     .select()
     .single();
 
   if (error) {
-    console.error("Error creating sheet music:", error);
+    if (isRowFilteredError(error)) throw new PermissionError("song_sheet_music.update");
+    console.error("Error updating sheet music:", error);
+    throw error;
+  }
+  return data;
+}
+
+export interface ReplaceSheetMusicResult {
+  sheetMusic: SheetMusic;
+  /** Pages whose timings were dropped because the new PDF is shorter. */
+  droppedTimingPages: number[];
+}
+
+/**
+ * Replaces a PDF's file and keeps its row: id, position, members'
+ * preferences and the page timings that still fit (`pageCount` null keeps
+ * them all). The new file gets a new path; the old one is removed once the
+ * row points at the new one (docs/specs/sheet-music-management.md §2.1–2.2).
+ */
+export async function replaceSheetMusicFile(
+  current: SheetMusic,
+  file: File,
+  bandId: number,
+  pageCount: number | null
+): Promise<ReplaceSheetMusicResult> {
+  validateSheetMusicFile(file);
+  const path = sheetMusicPath(bandId, current.song_id, current.id, newFileVersion());
+  const { timings, droppedPages } = trimPageTimings(current.page_timings ?? [], pageCount);
+
+  await uploadSheetMusicFile(file, bandId, path);
+
+  const updates: UpdateSheetMusicInput = { file_url: path };
+  if (droppedPages.length > 0) updates.page_timings = timings;
+
+  const { data, error } = await supabase
+    .from("song_sheet_music")
+    .update(updates)
+    .eq("id", current.id)
+    .select()
+    .single();
+
+  if (error) {
+    await removeSheetMusicFileQuietly(path);
+    if (isRowFilteredError(error)) throw new PermissionError("song_sheet_music.update");
+    console.error("Error replacing sheet music:", error);
     throw error;
   }
 
-  return data;
+  if (current.file_url && current.file_url !== path) {
+    await removeSheetMusicFileQuietly(current.file_url);
+  }
+
+  return { sheetMusic: data, droppedTimingPages: droppedPages };
 }
 
 /**
