@@ -3,6 +3,8 @@ import { useBandContext } from "../context/useBandContext";
 import { getSongsByIds, getSongsForBands, type Song, type SongMatchRow } from "../services/songsService";
 import { findSongMatches } from "../utils/songMatch";
 import { copyGain, type SongFormFields } from "../utils/songCopy";
+import { getSheetMusicForSongs, type SheetMusic } from "../services/songSheetMusicService";
+import { sheetMusicToCopy } from "../utils/sheetMusicCopy";
 import type { CopySuggestion } from "../components/songs/SongCopySuggestions";
 import { useLatest } from "./useLatest";
 
@@ -17,17 +19,26 @@ import { useLatest } from "./useLatest";
  * - The full rows of the matches load in the background; each suggestion
  *   then says what it would add to or change in `form` (`gain`, §2.13).
  *   `loadSource(id)` returns one, fetching it if needed.
+ * - With `sheetMusicFor` (the edit modal's song id), the matches' and that
+ *   song's PDFs load in one read and each suggestion says how many PDFs it
+ *   would copy (`pdfs`, §2.15). Bump `sheetMusicVersion` after the song's
+ *   PDFs change to recount.
  */
 export function useOtherBandsSongMatches({
   bandId,
   form,
   enabled,
+  sheetMusicFor = null,
+  sheetMusicVersion = 0,
 }: {
   /** The band the song belongs to: its songs are never suggested. */
   bandId: number;
   /** The form being filled: matched on its title and artist, compared for `gain`. */
   form: SongFormFields;
   enabled: boolean;
+  /** The existing song being edited: count the PDFs each suggestion would copy into it. */
+  sheetMusicFor?: string | null;
+  sheetMusicVersion?: number;
 }) {
   const { title, artist } = form;
   const { bands } = useBandContext();
@@ -80,6 +91,27 @@ export function useOtherBandsSongMatches({
       });
   }, [matchKey, fullRowsRef]);
 
+  // PDFs of the matches and of the edited song, keyed by what they were read for.
+  const sheetMusicKey = sheetMusicFor && matchKey ? `${matchKey}|${sheetMusicFor}|${sheetMusicVersion}` : "";
+  const [sheetMusicRead, setSheetMusicRead] = useState<{ key: string; bySong: Record<string, SheetMusic[]> } | null>(
+    null
+  );
+  useEffect(() => {
+    if (!sheetMusicKey || !sheetMusicFor) return;
+    let cancelled = false;
+    getSheetMusicForSongs([...matchKey.split(","), sheetMusicFor])
+      .then((bySong) => {
+        if (!cancelled) setSheetMusicRead({ key: sheetMusicKey, bySong });
+      })
+      .catch(() => {
+        // Quiet: the suggestions show without a PDF count.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sheetMusicKey, matchKey, sheetMusicFor]);
+  const pdfsBySong = sheetMusicRead?.key === sheetMusicKey && sheetMusicFor ? sheetMusicRead.bySong : null;
+
   const suggestions: CopySuggestion[] = matches.map(({ song }) => {
     const full = fullRows[song.id];
     return {
@@ -90,6 +122,9 @@ export function useOtherBandsSongMatches({
       key: song.key,
       tempo: song.tempo,
       gain: full ? copyGain(form, full) : null,
+      pdfs: pdfsBySong && sheetMusicFor
+        ? sheetMusicToCopy(pdfsBySong[song.id] ?? [], pdfsBySong[sheetMusicFor] ?? []).length
+        : null,
     };
   });
 

@@ -382,7 +382,21 @@
         "popularity": "popularity",
         "energy": "energy",
         "danceability": "danceability"
-      }
+      },
+      "pdfCount_one": "1 PDF",
+      "pdfCount_other": "{{count}} PDFs",
+      "copySheetMusic_one": "Copy sheet music (1)",
+      "copySheetMusic_other": "Copy sheet music ({{count}})",
+      "copySheetMusicAria_one": "Copy 1 sheet music PDF from {{band}}",
+      "copySheetMusicAria_other": "Copy {{count}} sheet music PDFs from {{band}}",
+      "copySheetMusicTitle": "Copy sheet music?",
+      "copySheetMusicMessage_one": "1 PDF from {{band}} is copied to this song right away, without waiting for Save. It becomes this band's own copy: deleting or replacing it doesn't touch {{band}}'s. Page timings aren't copied.",
+      "copySheetMusicMessage_other": "{{count}} PDFs from {{band}} are copied to this song right away, without waiting for Save. They become this band's own copies: deleting or replacing them doesn't touch {{band}}'s. Page timings aren't copied.",
+      "sheetMusicCopied_one": "1 PDF copied",
+      "sheetMusicCopied_other": "{{count}} PDFs copied",
+      "sheetMusicPartial": "Copied {{copied}} of {{total}} PDFs. Try again for the rest.",
+      "sheetMusicNothing": "This song already has those PDFs.",
+      "sheetMusicError": "Couldn't copy the sheet music."
     },
     "copyFromBand": {
       "open": "Copy from another band",

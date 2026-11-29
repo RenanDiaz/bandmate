@@ -27,6 +27,8 @@ export interface CopySuggestion {
    * nothing to add or change isn't shown (§2.13).
    */
   gain: { adds: CopyField[]; changes: CopyField[] } | null;
+  /** Edit modal: how many of its PDFs this song lacks (§2.15); null = not counted. */
+  pdfs?: number | null;
 }
 
 /** Most useful first: what a musician copies a song for. */
@@ -50,7 +52,8 @@ const FIELD_ORDER: CopyField[] = [
 ];
 const MAX_FIELDS_SHOWN = 4;
 
-const hasGain = (s: CopySuggestion) => s.gain !== null && s.gain.adds.length + s.gain.changes.length > 0;
+const hasGain = (s: CopySuggestion) =>
+  s.gain !== null && s.gain.adds.length + s.gain.changes.length + (s.pdfs ?? 0) > 0;
 
 interface Props {
   /** `add`: the new-song form (Use). `edit`: the edit modal (Fill empty / Replace all). */
@@ -66,6 +69,8 @@ interface Props {
   loadingId: string | null;
   disabled: boolean;
   onUse: (id: string, how: CopyHow) => void;
+  /** Edit modal: copy the suggestion's PDFs into the song (asks first). */
+  onCopySheetMusic?: (id: string) => void;
 }
 
 const songLabel = (title: string, artist?: string | null) => (artist ? `${title} — ${artist}` : title);
@@ -79,6 +84,7 @@ export function SongCopySuggestions({
   loadingId,
   disabled,
   onUse,
+  onCopySheetMusic,
 }: Props) {
   const { t } = useTranslation();
   // Hidden until loaded and when they bring nothing; the add form keeps the
@@ -114,8 +120,16 @@ export function SongCopySuggestions({
               const meta = [s.key, s.tempo ? t("songs.copy.bpm", { tempo: s.tempo }) : null].filter(Boolean);
               const adds = s.gain?.adds ?? [];
               const changes = s.gain?.changes ?? [];
+              const pdfs = s.pdfs ?? 0;
+              const addsText = [
+                adds.length > 0 ? fieldList(adds) : null,
+                pdfs > 0 ? t("songs.copy.pdfCount", { count: pdfs }) : null,
+              ]
+                .filter(Boolean)
+                .join(", ");
               const copied = s.id === copiedId;
               const busy = disabled || loadingId !== null;
+              const fillDisabled = busy || (s.gain?.adds.length ?? 0) === 0;
               const spinner = loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>;
               return (
                 <Row key={s.id}>
@@ -127,10 +141,10 @@ export function SongCopySuggestions({
                         <span key={part}> · {part}</span>
                       ))}
                     </RowMeta>
-                    {(adds.length > 0 || changes.length > 0) && (
+                    {(addsText || changes.length > 0) && (
                       <Gain>
-                        {adds.length > 0 && <Adds>{t("songs.copy.adds", { fields: fieldList(adds) })}</Adds>}
-                        {adds.length > 0 && changes.length > 0 && " · "}
+                        {addsText && <Adds>{t("songs.copy.adds", { fields: addsText })}</Adds>}
+                        {addsText && changes.length > 0 && " · "}
                         {changes.length > 0 && <span>{t("songs.copy.changes", { fields: fieldList(changes) })}</span>}
                       </Gain>
                     )}
@@ -140,7 +154,7 @@ export function SongCopySuggestions({
                       <UseButton
                         type="button"
                         onClick={() => onUse(s.id, "fillEmpty")}
-                        disabled={busy || adds.length === 0}
+                        disabled={fillDisabled}
                         aria-label={t("songs.copy.fillEmptyAria", { band: s.bandName })}
                       >
                         {spinner}
@@ -150,11 +164,23 @@ export function SongCopySuggestions({
                         type="button"
                         $quiet
                         onClick={() => onUse(s.id, "replace")}
-                        disabled={busy}
+                        disabled={busy || adds.length + changes.length === 0}
                         aria-label={t("songs.copy.replaceAllAria", { band: s.bandName })}
                       >
                         {t("songs.copy.replaceAll")}
                       </UseButton>
+                      {pdfs > 0 && onCopySheetMusic && (
+                        <UseButton
+                          type="button"
+                          $quiet
+                          onClick={() => onCopySheetMusic(s.id)}
+                          disabled={busy}
+                          aria-label={t("songs.copy.copySheetMusicAria", { count: pdfs, band: s.bandName })}
+                        >
+                          <i className="bi bi-file-earmark-music" aria-hidden="true"></i>
+                          {t("songs.copy.copySheetMusic", { count: pdfs })}
+                        </UseButton>
+                      )}
                     </Actions>
                   ) : copied ? (
                     <Copied>

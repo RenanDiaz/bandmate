@@ -128,6 +128,20 @@ describe("SongCopySuggestions", () => {
     expect(html).toContain("Filled from Los Lunes. Nothing changes until you save");
   });
 
+  it("edit mode: PDFs join the adds and get their own button (§2.15)", () => {
+    const html = text(
+      render({ mode: "edit", suggestions: [suggestion({ pdfs: 2 })], onCopySheetMusic: () => {} })
+    );
+    expect(html).toContain("Adds lyrics, chords, 2 PDFs Fill empty fields Replace all Copy sheet music (2)");
+    const onlyPdfs = render({
+      mode: "edit",
+      suggestions: [suggestion({ gain: { adds: [], changes: [] }, pdfs: 1 })],
+      onCopySheetMusic: () => {},
+    });
+    expect(text(onlyPdfs)).toContain("Adds 1 PDF Fill empty fields Replace all Copy sheet music (1)");
+    expect(onlyPdfs.match(/disabled=""/g)).toHaveLength(2);
+  });
+
   it("warns about a duplicate in this band", () => {
     expect(text(render({ duplicate: { title: "Oye Como Va", artist: "Santana" } }))).toBe(
       "Already in this band: Oye Como Va — Santana"

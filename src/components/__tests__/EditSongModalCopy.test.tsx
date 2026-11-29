@@ -13,9 +13,18 @@ vi.mock("../../services/metadataService", () => ({
   metadataService: { isAvailable: () => false, getSongMetadata: vi.fn() },
 }));
 vi.mock("../SheetMusicUpload", () => ({ default: () => null }));
+vi.mock("../../services/songSheetMusicService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/songSheetMusicService")>()),
+  getSheetMusicForSongs: vi.fn(),
+  copySheetMusicToSong: vi.fn(),
+}));
 
 const { getSongsForBands, getSongsByIds } = await import("../../services/songsService");
+const { getSheetMusicForSongs, copySheetMusicToSong } = await import("../../services/songSheetMusicService");
 const { EditSongModal } = await import("../EditSongModal");
+type SheetMusicRow = Awaited<ReturnType<typeof getSheetMusicForSongs>>[string][number];
+const pdf = (id: string, songId: string, name: string, instrument: string | null, position = 0) =>
+  ({ id, song_id: songId, name, instrument: instrument ?? undefined, position, file_url: `${id}.pdf`, page_timings: [], created_at: "", updated_at: "" }) as SheetMusicRow;
 
 /** Band B's song: in a setlist, with its own lyrics, key, timings and backing tracks; no chords. */
 const bandSong: Song = {
@@ -68,6 +77,8 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue([{ id: "src", band_id: 8, title: "Oye Como Va", artist: "Santana", key: "Bm", tempo: 120 }]);
   vi.mocked(getSongsByIds).mockReset().mockResolvedValue([sourceSong]);
+  vi.mocked(getSheetMusicForSongs).mockReset().mockResolvedValue({ src: [], mine: [] });
+  vi.mocked(copySheetMusicToSong).mockReset();
 });
 
 describe("EditSongModal — fill from your other bands (Phase 3)", () => {
@@ -176,5 +187,76 @@ describe("EditSongModal — fill from your other bands (Phase 3)", () => {
     await screen.findByLabelText(/Song Title/);
     expect(getSongsForBands).not.toHaveBeenCalled();
     expect(screen.queryByText("In your other bands")).toBeNull();
+  });
+});
+
+describe("EditSongModal — copy the sheet music (Phase 4, PR 4.1)", () => {
+  const withPdfs = () =>
+    vi.mocked(getSheetMusicForSongs).mockResolvedValue({
+      src: [pdf("g", "src", "Guitarra", "guitar", 0), pdf("b", "src", "Bajo", "bass", 1), pdf("v", "src", "Voz", "vocals", 2)],
+      mine: [pdf("mb", "mine", "bajo", "bass", 0)],
+    });
+
+  it("counts the PDFs the song lacks (duplicates out) and offers to copy them (AC18, AC20)", async () => {
+    withPdfs();
+    renderModal();
+    expect(await screen.findByText("Adds chords, tempo, time signature, album, 1 more, 2 PDFs")).toBeTruthy();
+    expect(getSheetMusicForSongs).toHaveBeenCalledWith(["src", "mine"]);
+    expect(screen.getByRole("button", { name: "Copy 2 sheet music PDFs from Band A" })).toBeTruthy();
+  });
+
+  it("asks first, then copies, toasts and recounts (AC19)", async () => {
+    withPdfs();
+    vi.mocked(copySheetMusicToSong).mockResolvedValue({ copied: 2, skipped: 1, failed: 0 });
+    const { onSave } = renderModal();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy 2 sheet music PDFs from Band A" }));
+    expect(screen.getByText("Copy sheet music?")).toBeTruthy();
+    expect(screen.getByText(/2 PDFs from Band A are copied to this song right away/)).toBeTruthy();
+    expect(copySheetMusicToSong).not.toHaveBeenCalled();
+
+    const calls = vi.mocked(getSheetMusicForSongs).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Copy sheet music (2)" }));
+    await waitFor(() => expect(copySheetMusicToSong).toHaveBeenCalledWith("src", { songId: "mine", bandId: 7 }));
+    expect(await screen.findByText("2 PDFs copied")).toBeTruthy();
+    await waitFor(() => expect(vi.mocked(getSheetMusicForSongs).mock.calls.length).toBeGreaterThan(calls));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("Cancel in the confirmation copies nothing", async () => {
+    withPdfs();
+    renderModal();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy 2 sheet music PDFs from Band A" }));
+    const dialogs = screen.getAllByRole("button", { name: "Cancel" });
+    fireEvent.click(dialogs[dialogs.length - 1]);
+    await waitFor(() => expect(screen.queryByText("Copy sheet music?")).toBeNull());
+    expect(copySheetMusicToSong).not.toHaveBeenCalled();
+  });
+
+  it("a partial copy warns with the count", async () => {
+    withPdfs();
+    vi.mocked(copySheetMusicToSong).mockResolvedValue({ copied: 1, skipped: 1, failed: 1 });
+    renderModal();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy 2 sheet music PDFs from Band A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy sheet music (2)" }));
+    expect(await screen.findByText("Copied 1 of 2 PDFs. Try again for the rest.")).toBeTruthy();
+  });
+
+  it("a version that brings only PDFs is shown, with Fill and Replace disabled", async () => {
+    vi.mocked(getSongsByIds).mockResolvedValue([{ ...bandSong, id: "src", band_id: 8 }]);
+    withPdfs();
+    renderModal();
+    expect(await screen.findByText("Adds 2 PDFs")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Fill this song's empty fields/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Replace this song's fields/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("no button when the song already has every PDF", async () => {
+    vi.mocked(getSheetMusicForSongs).mockResolvedValue({
+      src: [pdf("b", "src", "Bajo", "bass")],
+      mine: [pdf("mb", "mine", "Bajo", "bass")],
+    });
+    renderModal();
+    await screen.findByText("Adds chords, tempo, time signature, album, 1 more");
+    expect(screen.queryByRole("button", { name: /sheet music PDF/ })).toBeNull();
   });
 });

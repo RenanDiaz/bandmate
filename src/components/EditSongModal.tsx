@@ -16,6 +16,8 @@ import { Select } from "./ui/Select";
 import { SongCopySuggestions, type CopyHow } from "./songs/SongCopySuggestions";
 import { useOtherBandsSongMatches } from "../hooks/useOtherBandsSongMatches";
 import { editedKeyOf, fillFormFromSong, originalKeyOnEdit, type EditedKey } from "../utils/songCopy";
+import { copySheetMusicToSong } from "../services/songSheetMusicService";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface Props {
   song: Song | null;
@@ -60,10 +62,18 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
   // Fill from your other bands (docs/specs/copy-songs-between-bands.md §2.11).
   const [copiedFrom, setCopiedFrom] = useState<{ id: string; bandName: string } | null>(null);
   const [editedKey, setEditedKey] = useState<EditedKey | null>(null);
+  // Sheet music copy (§2.15): written at once, so it asks first.
+  const [copySheetMusic, setCopySheetMusic] = useState<{ id: string; bandName: string; count: number } | null>(null);
+  const [copyingSheetMusic, setCopyingSheetMusic] = useState(false);
+  // Bumped when the song's PDFs change: recount; `sheetMusicListKey` also remounts the list.
+  const [sheetMusicVersion, setSheetMusicVersion] = useState(0);
+  const [sheetMusicListKey, setSheetMusicListKey] = useState(0);
   const { suggestions, loadingId: loadingCopyId, loadSource } = useOtherBandsSongMatches({
     bandId: song?.band_id ?? 0,
     form: formData,
     enabled: isOpen && song !== null,
+    sheetMusicFor: isOpen && song ? song.id : null,
+    sheetMusicVersion,
   });
 
   useEffect(() => {
@@ -127,6 +137,38 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
     if (next.key !== formData.key) setEditedKey(editedKeyOf(source.song));
     setFormData(next);
     setCopiedFrom({ id, bandName: source.bandName });
+  };
+
+  const askCopySheetMusic = (id: string) => {
+    const suggestion = suggestions.find((s) => s.id === id);
+    if (!suggestion?.pdfs) return;
+    setCopySheetMusic({ id, bandName: suggestion.bandName, count: suggestion.pdfs });
+  };
+
+  const confirmCopySheetMusic = async () => {
+    if (!song || !copySheetMusic) return;
+    setCopyingSheetMusic(true);
+    try {
+      const { copied, failed } = await copySheetMusicToSong(copySheetMusic.id, {
+        songId: song.id,
+        bandId: song.band_id,
+      });
+      if (failed > 0) {
+        toast.warning(t("songs.copy.sheetMusicPartial", { copied, total: copied + failed }));
+      } else if (copied > 0) {
+        toast.success(t("songs.copy.sheetMusicCopied", { count: copied }));
+      } else {
+        toast.info(t("songs.copy.sheetMusicNothing"));
+      }
+      if (copied > 0) setSheetMusicListKey((n) => n + 1);
+      setSheetMusicVersion((n) => n + 1);
+      setCopySheetMusic(null);
+    } catch (error) {
+      console.error("Failed to copy sheet music:", error);
+      toast.error(isPermissionDenied(error) ? t("common.noPermission") : t("songs.copy.sheetMusicError"));
+    } finally {
+      setCopyingSheetMusic(false);
+    }
   };
 
   const handleFetchMetadata = async () => {
@@ -291,8 +333,9 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
             copiedBandName={copiedFrom?.bandName ?? null}
             duplicate={null}
             loadingId={loadingCopyId}
-            disabled={isSaving}
+            disabled={isSaving || copyingSheetMusic}
             onUse={handleCopy}
+            onCopySheetMusic={askCopySheetMusic}
           />
 
           {metadataService.isAvailable() && (
@@ -636,9 +679,11 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
           {/* Sheet Music Upload */}
           <SectionDivider>{t("sheetMusic.title")}</SectionDivider>
           <SheetMusicUpload
+            key={sheetMusicListKey}
             songId={song.id}
             bandId={song.band_id}
             songTitle={song.title}
+            onUpdate={() => setSheetMusicVersion((n) => n + 1)}
           />
 
           <FormActions>
@@ -661,6 +706,20 @@ export const EditSongModal = ({ song, isOpen, onClose, onSave }: Props) => {
           </FormActions>
         </Form>
       </ModalContainer>
+
+      <ConfirmModal
+        isOpen={copySheetMusic !== null}
+        title={t("songs.copy.copySheetMusicTitle")}
+        message={t("songs.copy.copySheetMusicMessage", {
+          count: copySheetMusic?.count ?? 0,
+          band: copySheetMusic?.bandName ?? "",
+        })}
+        confirmLabel={t("songs.copy.copySheetMusic", { count: copySheetMusic?.count ?? 0 })}
+        tone="primary"
+        busy={copyingSheetMusic}
+        onConfirm={confirmCopySheetMusic}
+        onClose={() => !copyingSheetMusic && setCopySheetMusic(null)}
+      />
 
       {/* Timing Sync Modal */}
       <TimingSyncModal

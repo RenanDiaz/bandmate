@@ -57,6 +57,17 @@ export async function uploadSheetMusicFile(file: File, bandId: number, path: str
   }
 }
 
+/**
+ * Copies a file inside the bucket, server-side (nothing goes through the
+ * device). Storage checks SELECT on `fromPath` and INSERT on `toPath`, so the
+ * caller must be a member of the source band and an editor of the target's
+ * (docs/specs/copy-songs-between-bands.md §2.14). `toPath` must be new.
+ */
+export async function copySheetMusicFile(fromPath: string, toPath: string): Promise<void> {
+  const { error } = await supabase.storage.from(BUCKET_NAME).copy(fromPath, toPath);
+  if (error) throw new Error(`Failed to copy file: ${error.message}`);
+}
+
 /** Removes a file and only logs a failure: an orphaned object costs storage, nothing else. */
 export async function removeSheetMusicFileQuietly(path: string): Promise<void> {
   if (!path) return;

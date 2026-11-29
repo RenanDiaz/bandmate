@@ -380,7 +380,21 @@
         "popularity": "popularidad",
         "energy": "energía",
         "danceability": "bailabilidad"
-      }
+      },
+      "pdfCount_one": "1 PDF",
+      "pdfCount_other": "{{count}} PDFs",
+      "copySheetMusic_one": "Copiar partitura (1)",
+      "copySheetMusic_other": "Copiar partituras ({{count}})",
+      "copySheetMusicAria_one": "Copiar 1 partitura de {{band}}",
+      "copySheetMusicAria_other": "Copiar {{count}} partituras de {{band}}",
+      "copySheetMusicTitle": "¿Copiar partituras?",
+      "copySheetMusicMessage_one": "Se copia 1 PDF de {{band}} a esta canción al momento, sin esperar a Guardar. Queda como copia propia de esta banda: borrarlo o reemplazarlo no toca el de {{band}}. No se copian los tiempos de cambio de página.",
+      "copySheetMusicMessage_other": "Se copian {{count}} PDFs de {{band}} a esta canción al momento, sin esperar a Guardar. Quedan como copias propias de esta banda: borrarlos o reemplazarlos no toca los de {{band}}. No se copian los tiempos de cambio de página.",
+      "sheetMusicCopied_one": "1 PDF copiado",
+      "sheetMusicCopied_other": "{{count}} PDFs copiados",
+      "sheetMusicPartial": "Se copiaron {{copied}} de {{total}} PDFs. Inténtalo de nuevo para el resto.",
+      "sheetMusicNothing": "Esta canción ya tiene esos PDFs.",
+      "sheetMusicError": "No se pudieron copiar las partituras."
     },
     "copyFromBand": {
       "open": "Copiar de otra banda",

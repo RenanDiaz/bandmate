@@ -1,7 +1,9 @@
 import { supabase } from "../lib/supabaseClient";
 import type { PageTiming } from "./songsService";
 import { PermissionError, isRowFilteredError } from "./permissionError";
+import { canUserEditContent } from "./bandMembersService";
 import {
+  copySheetMusicFile,
   newFileVersion,
   removeSheetMusicFileQuietly,
   sheetMusicPath,
@@ -9,6 +11,7 @@ import {
   validateSheetMusicFile,
 } from "./sheetMusicStorageService";
 import { trimPageTimings } from "../utils/pageTimings";
+import { sheetMusicToCopy } from "../utils/sheetMusicCopy";
 
 export interface SheetMusic {
   id: string;
@@ -181,6 +184,68 @@ export async function addSheetMusic(file: File, input: AddSheetMusicInput): Prom
     await removeSheetMusicFileQuietly(path);
     throw err;
   }
+}
+
+export interface CopySheetMusicResult {
+  copied: number;
+  /** Source PDFs the target already had (same name and instrument). */
+  skipped: number;
+  failed: number;
+}
+
+/**
+ * Copies the sheet music of a song in another band into this band's song, as
+ * this band's own files (docs/specs/copy-songs-between-bands.md §2.14): for
+ * each PDF the target lacks, a Storage copy to `{bandId}/{songId}/{newId}.pdf`,
+ * then its row (name, instrument, after the target's own; no page timings).
+ * A failed insert removes the copied object. One PDF at a time; a failure is
+ * counted and the rest go on. Throws `PermissionError` when the user can't
+ * edit the target band.
+ */
+export async function copySheetMusicToSong(
+  sourceSongId: string,
+  target: { songId: string; bandId: number }
+): Promise<CopySheetMusicResult> {
+  const hasPermission = await canUserEditContent(target.bandId);
+  if (!hasPermission) throw new PermissionError("song_sheet_music.copy");
+
+  const source = await getSheetMusicForSong(sourceSongId);
+  const existing = await getSheetMusicForSong(target.songId);
+  const toCopy = sheetMusicToCopy(source, existing);
+  let position = existing.reduce((max, row) => Math.max(max, row.position ?? 0), -1) + 1;
+  let copied = 0;
+  let failed = 0;
+
+  for (const row of toCopy) {
+    const id = crypto.randomUUID();
+    const path = sheetMusicPath(target.bandId, target.songId, id);
+    try {
+      await copySheetMusicFile(row.file_url, path);
+    } catch (err) {
+      console.error("Could not copy sheet music file:", row.file_url, err);
+      failed += 1;
+      continue;
+    }
+    const { error } = await supabase.from("song_sheet_music").insert({
+      id,
+      song_id: target.songId,
+      name: row.name,
+      instrument: row.instrument || null,
+      file_url: path,
+      position,
+      page_timings: [],
+    });
+    if (error) {
+      console.error("Could not save copied sheet music:", error);
+      await removeSheetMusicFileQuietly(path);
+      failed += 1;
+      continue;
+    }
+    copied += 1;
+    position += 1;
+  }
+
+  return { copied, skipped: source.length - toCopy.length, failed };
 }
 
 /**

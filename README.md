@@ -26,7 +26,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 **Songs**
 - Song library with key, tempo, lyrics, chords and popularity
 - Metadata enrichment from Spotify / MusicBrainz, lyrics lookup
-- Adding a song you already have in another of your bands offers to copy it (lyrics, chords, key, tempo…), and the form warns when the band already has a song with that title; Copy from another band copies many songs at once, marking the ones the band already has; editing a song offers to fill its empty fields (or replace them) from another of your bands, keeping it in its setlists
+- Adding a song you already have in another of your bands offers to copy it (lyrics, chords, key, tempo…), and the form warns when the band already has a song with that title; Copy from another band copies many songs at once, marking the ones the band already has; editing a song offers to fill its empty fields (or replace them) from another of your bands, keeping it in its setlists, and to copy that band's sheet music PDFs
 - Transposition, sheet music PDFs (several at once with the name and instrument suggested from the file name, drag-and-drop order, rename, change instrument or replace the file keeping its timings, per-musician default in performance mode); the song library shows each song's PDF count and filters by sheet music, including songs missing your instrument; Import sheet music adds a whole folder of PDFs, matching each file to its song by title for you to review, and lyric/page timing sync
 - Country and language picked from localised lists (stored as ISO codes)
 - CSV import and a printable songbook
