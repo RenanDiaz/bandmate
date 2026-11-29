@@ -1,6 +1,6 @@
 # Spec: Copy songs between your bands
 
-> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PRs 3.1, 3.2); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), Phase 3 implemented (PRs 3.1, 3.2); Phase 4 in progress (PR 4.1); manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
@@ -8,8 +8,9 @@
 > user's bands and fill the form from it (lyrics, chords, key, tempo…);
 > warn when the song already exists in this band; copy many songs from
 > another band at once from the library; fill a song the band already has
-> (in setlists, with sheet music) from another band without replacing it.
-> No migration, no Edge Function. Three phases, three PRs.
+> (in setlists, with sheet music) from another band without replacing it;
+> copy its sheet music PDFs too. No migration, no Edge Function. Four
+> phases, six PRs.
 
 ## 1. Where it stands today
 
@@ -120,6 +121,35 @@
     hasn't loaded, isn't shown; with none left the panel isn't either. In
     the edit modal Fill empty fields is disabled when nothing would be
     added. The new-song form keeps the suggestion it just used (Copied).
+14. **Phase 4 copies the sheet music too, as copies.** Each PDF lives in its
+    band's folder (`{bandId}/{songId}/{id}.pdf`) and the bucket's policies
+    let only that band's members read it, so band B can't point at A's
+    file (B's members outside A couldn't open it, and A deleting or
+    replacing it would break B). A copy is made **in Storage**
+    (`storage.copy`, server-side: nothing goes through the device), which
+    needs SELECT on the source object (any member of A) and INSERT on the
+    destination (an editing role in B): the existing policies, no
+    migration. Per PDF: copy the object to `{B}/{targetSongId}/{newId}.pdf`,
+    then insert its `song_sheet_music` row (name, instrument, position
+    after the target's own); a failed insert removes the copied object,
+    and PDFs are copied one at a time. A source PDF whose name (accents,
+    case, punctuation ignored) and instrument match one the target song
+    already has is skipped. **Not copied:** `page_timings` (page turns
+    follow the source band's backing track, like line timings) and members'
+    preferred PDF. Each copy takes its own Storage space; that is what lets
+    each band delete or replace its PDFs alone. An offline copy of a B
+    setlist with that song goes outdated and offers the new PDFs, as after
+    an upload.
+15. **Phase 4 in the edit modal (PR 4.1).** A suggestion also says how many
+    PDFs it would bring ("Adds 2 PDFs", counting skipped duplicates out)
+    and has **Copy sheet music (2)**. Unlike the fields, PDFs are written
+    at once, like an upload in that modal (not on Save), so it asks first
+    (`ConfirmModal`). The modal's sheet music list reloads after it, and
+    the result is toasted: copied, skipped as duplicates, failed. A
+    suggestion that brings only PDFs is shown.
+16. **Phase 4 in the add forms (PR 4.2).** **Use** in the new-song form and
+    the bulk copy dialog get "Also copy its sheet music (N PDFs)", run
+    after the song is created.
 
 ## 3. Acceptance criteria
 
@@ -173,6 +203,25 @@
   lacks or differs from (only title and artist) isn't suggested; every
   suggestion shown says what it adds and what it changes.
 
+### Phase 4
+
+- **AC18** In Edit song, a suggestion whose song has PDFs this song lacks
+  says "Adds N PDFs" and offers **Copy sheet music (N)**, which asks
+  first.
+- **AC19** Confirming copies them: they appear in the modal's sheet music
+  list with their names and instruments, after the song's own, open in
+  performance mode for B's members (including one not in A), and the
+  toast says how many were copied.
+- **AC20** A PDF with the same name and instrument as one the song already
+  has is not copied again; after a copy the suggestion no longer offers
+  the PDFs it copied.
+- **AC21** Deleting or replacing a copied PDF in B leaves A's untouched,
+  and the other way round.
+- **AC22** The copies have no page timings; B's setlist saved offline shows
+  "Update offline copy" with the new PDFs.
+- **AC23** (PR 4.2) **Use** in the new-song form and the bulk copy dialog
+  can copy the PDFs too, after creating the song.
+
 ## 4. Design
 
 ### Phase 1
@@ -208,6 +257,17 @@
 | Reads + wiring | `useOtherBandsSongMatches` (`src/hooks/`, the new-song form's reads moved into it): other bands' light rows once per opening (`getSongsForBands`), matches on the title and artist, full rows via `getSongsByIds`. `EditSongModal.tsx` carries album, album art, Spotify URL and time signature; `UpdateSongInput.original_key` (`string \| null`) |
 | Tests | `src/components/__tests__/EditSongModalCopy.test.tsx` (jsdom, services mocked) |
 | What a copy brings (PR 3.2, pure) | `copyGain(form, song)` in `songCopy.ts` → `{ adds, changes }` (form field names, title/artist excluded); the hook puts it on each suggestion (`gain`, null until loaded) and `SongCopySuggestions` hides the empty ones and lists the fields (`songs.copy.fields.*`) |
+
+### Phase 4
+
+| Piece | Where |
+|-------|-------|
+| Which PDFs to copy (pure) | `sheetMusicToCopy(source, target)` in `src/utils/sheetMusicCopy.ts`: the source rows minus name + instrument duplicates → `sheetMusicCopy.test.ts` |
+| Storage copy | `copySheetMusicFile(from, to)` in `sheetMusicStorageService.ts` (`storage.copy`) |
+| Copy service | `copySheetMusicToSong(sourceSongId, target: { songId, bandId })` in `songSheetMusicService.ts`: role check on B, then per PDF copy → insert (position after the target's), insert failure removes the object; returns `{ copied, skipped, failed }` → service test |
+| Counts in the panel (PR 4.1) | `useOtherBandsSongMatches({ …, sheetMusicFor })`: the matches' and the target song's PDFs in one `getSheetMusicForSongs` read; `pdfs` on each suggestion; `SongCopySuggestions` edit mode: "Adds N PDFs" + **Copy sheet music (N)** |
+| Wiring (PR 4.1) | `EditSongModal.tsx`: `ConfirmModal`, the service, toast, remount `SheetMusicUpload` and reload the counts |
+| Add forms (PR 4.2) | `NewSongForm` (after `createSong`) and `CopySongsFromBandModal` (after `createSongs`) |
 
 ## 5. Phases and PRs
 
@@ -251,11 +311,22 @@ transposition → AC14, AC16; open, fill, Cancel → AC15.
   suggestion that brings nothing (AC17). Validate: Edit song on "First
   Date" (only title and artist in your other bands) shows no panel.
 
+### Phase 4 — Copy the sheet music too
+
+**Goal:** a song taken from another band (filled in place or added) comes
+with its PDFs, as B's own copies.
+**Closes:** AC18–AC23.
+**Validate (manual):** in B, Edit song on a song A has with PDFs →
+AC18; Copy sheet music, check the list and open a PDF in performance mode
+as a B member who isn't in A → AC19; open the modal again → AC20; delete
+the copy in B, A still has it → AC21; with that setlist saved offline in B
+→ AC22.
+
+- **PR 4.1** — the edit modal: everything in §4 Phase 4 but the add forms.
+- **PR 4.2** — the new-song form and the bulk copy dialog (AC23).
+
 ## 6. Not in scope (possible follow-ups)
 
-- **Copy the sheet music too.** Storage `copy()` into the target band's
-  path plus new `song_sheet_music` rows; needs a check of the Storage
-  policies for the source path.
 - **Copy line timings** when the lyrics are copied unchanged.
 - **A shared cache of external metadata** (Spotify / MusicBrainz results
   by `spotify_url`) to save lookups. It stores outside answers, not band
