@@ -9,6 +9,7 @@ import { createShow } from "../services/showsService";
 import { getBandSetlists } from "../services/setlistsService";
 import { getLocalToday } from "../lib/dateUtils";
 import type { Setlist } from "../services/setlistsService";
+import { Select } from "./ui/Select";
 
 interface Props {
   bandId: number;
@@ -213,11 +214,12 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
 
                 <FormGroup>
                   <StyledLabel for="setlistId">{t('shows.linkSetlist')}</StyledLabel>
-                  <StyledSelect
-                    type="select"
+                  <Select
+                    $surface="tertiary"
+                    $fullWidth
                     id="setlistId"
                     value={setlistId}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => setSetlistId(e.target.value)}
+                    onChange={(e: ChangeEvent<HTMLSelectElement>) => setSetlistId(e.target.value)}
                   >
                     <option value="">{t('shows.noSetlist')}</option>
                     {setlists.map((setlist) => (
@@ -225,7 +227,7 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
                         {setlist.name} ({setlist.songs?.length || 0} {t('setlists.songs').toLowerCase()})
                       </option>
                     ))}
-                  </StyledSelect>
+                  </Select>
                   <FormHint>
                     {t('shows.linkSetlistHint')}
                   </FormHint>
@@ -384,25 +386,6 @@ const StyledInput = styled(Input)`
 
   &::-webkit-calendar-picker-indicator {
     filter: invert(1);
-  }
-`;
-
-const StyledSelect = styled(Input)`
-  background: var(--color-bg-tertiary) !important;
-  border: 1px solid var(--color-border) !important;
-  color: var(--color-text-primary) !important;
-  border-radius: ${theme.radius.base} !important;
-  padding: ${theme.space[3]} !important;
-  font-size: ${theme.fontSizes.body} !important;
-
-  &:focus {
-    border-color: ${theme.colors.brand.primary} !important;
-    box-shadow: 0 0 0 2px ${theme.colors.brand.primary}30 !important;
-  }
-
-  option {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-primary);
   }
 `;
 

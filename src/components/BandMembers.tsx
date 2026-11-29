@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { Spinner } from "reactstrap";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { noIosZoom } from "./ui/fields";
 import type { Band } from "../services/bandsService";
 import {
   getBandMembers,
@@ -21,6 +20,7 @@ import { NICKNAME_MAX_LENGTH, accountName, avatarUrl, initialsOf, memberDisplayN
 import { TextFieldModal } from "./ui/TextFieldModal";
 import type { BandMember, BandRole, BandInvitation } from "../services/bandMembersService";
 import { ConfirmModal } from "./ConfirmModal";
+import { Select } from "./ui/Select";
 
 interface Props {
   band: Band;
@@ -803,27 +803,8 @@ const RoleBadge = styled.div<{ $bg: string; $text: string; $border: string }>`
   white-space: nowrap;
 `;
 
-const RoleSelect = styled.select`
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[2]} ${theme.space[4]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.bodySm};
-  ${noIosZoom}
+const RoleSelect = styled(Select).attrs({ $size: "sm" as const })`
   font-weight: ${theme.fontWeights.medium};
-  cursor: pointer;
-  transition: all ${theme.transitions.fast} ease;
-
-  &:hover {
-    border-color: ${theme.colors.brand.primary};
-  }
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
-  }
 `;
 
 const IconButtons = styled.div`

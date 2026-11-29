@@ -4,11 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { Spinner } from "reactstrap";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { noIosZoom } from "./ui/fields";
 import { useBandContext } from "../context/useBandContext";
 import { getBandSongs } from "../services/songsService";
 import type { Song } from "../services/songsService";
 import { SEO } from "./SEO";
+import { Select as SharedSelect } from "./ui/Select";
 
 type SortOption = "title" | "artist" | "key" | "tempo";
 
@@ -293,21 +293,7 @@ const ControlLabel = styled.span`
   font-weight: ${theme.fontWeights.medium};
 `;
 
-const Select = styled.select`
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[2]} ${theme.space[3]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.bodySm};
-  ${noIosZoom}
-  cursor: pointer;
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-  }
-`;
+const Select = styled(SharedSelect).attrs({ $size: "sm" as const, $surface: "tertiary" as const })``;
 
 const CheckboxLabel = styled.label`
   display: flex;

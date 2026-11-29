@@ -2,7 +2,7 @@ import type { FC } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useLatest } from "../hooks/useLatest";
 import { useParams, useNavigate } from "react-router-dom";
-import { Container, Spinner, Modal, ModalHeader, ModalBody, ModalFooter, FormGroup, Input } from "reactstrap";
+import { Container, Spinner, Modal, ModalHeader, ModalBody, ModalFooter, FormGroup } from "reactstrap";
 import { PrimaryButton, SecondaryButton } from "./ui/buttons";
 import styled from "styled-components";
 import {
@@ -57,6 +57,7 @@ import { useOfflineUpdateCheckOnOpen } from "../hooks/useOfflineUpdateCheck";
 import { moveItem, type MoveTarget } from "../utils/setlistMove";
 import { PlanBar } from "./setlist-builder/PlanBar";
 import { planProgress, normalizeTargetMinutes } from "../utils/setlistPlan";
+import { Select } from "./ui/Select";
 
 // Forward declare styled components used in SortableSongCard
 const SongCard = styled.div<{ $isDragging?: boolean }>`
@@ -1297,11 +1298,12 @@ const SetlistDetailView: FC = () => {
                 {t("setlists.detail.linkToShowDescription")}
               </LinkModalDescription>
               <FormGroup>
-                <Input
-                  type="select"
+                <Select
+                  aria-label={t("setlists.detail.selectShow")}
                   value={selectedShowId}
                   onChange={(e) => setSelectedShowId(e.target.value)}
                   disabled={linkingShow}
+                  $fullWidth
                 >
                   <option value="">{t("setlists.detail.selectShow")}</option>
                   {availableShows.map((show) => (
@@ -1310,7 +1312,7 @@ const SetlistDetailView: FC = () => {
                       {show.venue && ` @ ${show.venue}`}
                     </option>
                   ))}
-                </Input>
+                </Select>
               </FormGroup>
             </>
           ) : (

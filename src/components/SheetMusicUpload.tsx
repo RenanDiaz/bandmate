@@ -41,6 +41,7 @@ import { countPdfPages } from "../lib/pdfPageCount";
 import { trimPageTimings } from "../utils/pageTimings";
 import { guessInstrument, suggestSheetMusicName } from "../utils/sheetMusicNames";
 import { UploadQueueRows, type UploadQueueItem } from "./sheet-music/UploadQueueRows";
+import { Select as SharedSelect } from "./ui/Select";
 
 interface SheetMusicUploadProps {
   songId: string;
@@ -338,20 +339,8 @@ const Input = styled.input`
   }
 `;
 
-const Select = styled.select`
+const Select = styled(SharedSelect).attrs({ $surface: "tertiary" as const })`
   width: 100%;
-  padding: ${theme.space[3]};
-  background: ${theme.colors.dark.bg.tertiary};
-  border: 1px solid ${theme.colors.dark.border.default};
-  border-radius: ${theme.radius.base};
-  color: ${theme.colors.dark.text.primary};
-  font-size: ${theme.fontSizes.body};
-  cursor: pointer;
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-  }
 `;
 
 const UploadZone = styled.label<{ $isDragging: boolean; $hasFile: boolean }>`

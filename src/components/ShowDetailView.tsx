@@ -19,6 +19,7 @@ import { useToast } from "../context/useToast";
 import { isPermissionDenied } from "../services/permissionError";
 import { canManageEvents } from "../services/bandMembersService";
 import { useBandContext } from "../context/useBandContext";
+import { Select } from "./ui/Select";
 
 type ConfirmState = { title: string; message: string; confirmLabel: string; action: () => Promise<void> };
 
@@ -950,32 +951,9 @@ const NoSetlistHint = styled.p`
   color: var(--color-text-tertiary);
 `;
 
-const SetlistSelector = styled.select`
+const SetlistSelector = styled(Select).attrs({ $surface: "tertiary" as const })`
   width: 100%;
   max-width: 400px;
-  padding: ${theme.space[3]} ${theme.space[4]};
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: ${theme.radius.base};
-  color: var(--color-text-primary);
-  font-size: ${theme.fontSizes.body};
-  cursor: pointer;
-  transition: all ${theme.transitions.fast} ease;
-
-  &:hover:not(:disabled) {
-    border-color: ${theme.colors.brand.primary};
-  }
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px ${theme.colors.brand.primary}20;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
 `;
 
 const SetlistLinkDivider = styled.div`

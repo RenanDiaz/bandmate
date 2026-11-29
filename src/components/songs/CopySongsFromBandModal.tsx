@@ -17,6 +17,7 @@ import { isPermissionDenied } from "../../services/permissionError";
 import { findDuplicateSong } from "../../utils/songMatch";
 import { normalizeForMatch } from "../../utils/sheetMusicNames";
 import { songCopyInput } from "../../utils/songCopy";
+import { Select } from "../ui/Select";
 
 interface Props {
   isOpen: boolean;
@@ -300,7 +301,8 @@ const fieldStyles = `
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
-  padding: ${theme.space[2]} ${theme.space[3]};
+  min-height: 48px;
+  padding: ${theme.space[3]} ${theme.space[4]};
   border-radius: ${theme.radius.base};
   font-size: ${theme.fontSizes.body};
 
@@ -312,10 +314,6 @@ const fieldStyles = `
   &:disabled {
     opacity: 0.6;
   }
-`;
-
-const Select = styled.select`
-  ${fieldStyles}
 `;
 
 const SearchInput = styled.input`

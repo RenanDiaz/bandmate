@@ -8,6 +8,7 @@ import { getBandMembers } from "../services/bandMembersService";
 import type { BandMember } from "../services/bandMembersService";
 import { transferBandOwnership } from "../services/bandsService";
 import { memberDisplayName } from "../utils/memberNames";
+import { Select } from "./ui/Select";
 
 interface Props {
   bandId: number;
@@ -253,29 +254,6 @@ const Label = styled.label`
   font-size: ${theme.fontSizes.bodySm};
   font-weight: ${theme.fontWeights.semibold};
   color: var(--color-text-primary);
-`;
-
-const Select = styled.select`
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[3]} ${theme.space[4]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.body};
-  cursor: pointer;
-  transition: all ${theme.transitions.fast} ease;
-  font-family: ${theme.fonts.sans};
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
 `;
 
 const WarningText = styled.div`

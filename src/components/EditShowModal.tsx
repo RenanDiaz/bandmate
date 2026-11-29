@@ -22,6 +22,7 @@ import type { Show, ShowStatus } from "../services/showsService";
 import { getBandSetlists } from "../services/setlistsService";
 import type { Setlist } from "../services/setlistsService";
 import { isPermissionDenied } from "../services/permissionError";
+import { Select } from "./ui/Select";
 
 interface Props {
   show: Show | null;
@@ -204,11 +205,12 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editSetlistId">{t('shows.linkSetlist')}</StyledLabel>
-                <StyledSelect
-                  type="select"
+                <Select
+                  $surface="tertiary"
+                  $fullWidth
                   id="editSetlistId"
                   value={setlistId}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setSetlistId(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setSetlistId(e.target.value)}
                 >
                   <option value="">{t('shows.noSetlist')}</option>
                   {setlists.map((setlist) => (
@@ -216,22 +218,23 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
                       {setlist.name} ({setlist.songs?.length || 0} {t('setlists.songs').toLowerCase()})
                     </option>
                   ))}
-                </StyledSelect>
+                </Select>
               </FormGroup>
             </Col>
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editStatus">{t('shows.status')}</StyledLabel>
-                <StyledSelect
-                  type="select"
+                <Select
+                  $surface="tertiary"
+                  $fullWidth
                   id="editStatus"
                   value={status}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setStatus(e.target.value as ShowStatus)}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value as ShowStatus)}
                 >
                   <option value="upcoming">{t('shows.statusUpcoming')}</option>
                   <option value="completed">{t('shows.statusCompleted')}</option>
                   <option value="cancelled">{t('shows.statusCancelled')}</option>
-                </StyledSelect>
+                </Select>
               </FormGroup>
             </Col>
           </Row>
@@ -347,25 +350,6 @@ const StyledInput = styled(Input)`
 
   &::-webkit-calendar-picker-indicator {
     filter: invert(1);
-  }
-`;
-
-const StyledSelect = styled(Input)`
-  background: var(--color-bg-tertiary) !important;
-  border: 1px solid var(--color-border) !important;
-  color: var(--color-text-primary) !important;
-  border-radius: ${theme.radius.base} !important;
-  padding: ${theme.space[3]} !important;
-  font-size: ${theme.fontSizes.body} !important;
-
-  &:focus {
-    border-color: ${theme.colors.brand.primary} !important;
-    box-shadow: 0 0 0 2px ${theme.colors.brand.primary}30 !important;
-  }
-
-  option {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-primary);
   }
 `;
 

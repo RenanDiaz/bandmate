@@ -13,13 +13,13 @@ import {
 import { metadataService } from "../services/metadataService";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { selectChevron } from "./ui/fields";
 import { useToast } from "../context/useToast";
 import { useBandContext } from "../context/useBandContext";
 import { useLatest } from "../hooks/useLatest";
 import { findDuplicateSong, findSongMatches } from "../utils/songMatch";
 import { copiedKeyOf, fillFormFromSong, originalKeyToSave, type CopiedKey } from "../utils/songCopy";
 import { SongCopySuggestions, type CopySuggestion } from "./songs/SongCopySuggestions";
+import { Select } from "./ui/Select";
 
 interface Props {
   bandId: number;
@@ -829,37 +829,6 @@ const Input = styled.input`
   &::placeholder {
     color: var(--color-text-tertiary);
   }
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
-  }
-
-  &:hover:not(:focus):not(:disabled) {
-    border-color: var(--color-border-strong);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-`;
-
-const Select = styled.select`
-  max-width: 100%;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[3]} ${theme.space[4]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.body};
-  transition: all ${theme.transitions.fast} ease;
-  font-family: ${theme.fonts.sans};
-  cursor: pointer;
-  height: 48px;
-  line-height: 1.5;
-  ${selectChevron()}
 
   &:focus {
     outline: none;
