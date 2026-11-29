@@ -13,6 +13,7 @@ import { SETLIST_TEMPLATES, templateItems, type SetlistTemplateId } from "../uti
 import styled from "styled-components";
 import { theme } from "../theme";
 import { useToast } from "../context/useToast";
+import { Select } from "./ui/Select";
 
 interface Props {
   bandId: number;
@@ -369,22 +370,6 @@ const SegmentButton = styled.button<{ $active: boolean }>`
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-`;
-
-const Select = styled.select`
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[2]} ${theme.space[3]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.body};
-  font-family: ${theme.fonts.sans};
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
   }
 `;
 

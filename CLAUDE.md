@@ -846,11 +846,16 @@ Reference `src/theme.ts` for the design system. Key patterns:
 - Form fields: a text field or select styled under 16px adds `${noIosZoom}`
   (`src/components/ui/fields.ts`) after its `font-size`, or iOS zooms the page
   when it gets focus (16px on touch screens, the compact size with a mouse).
-  A styled select adds `${selectChevron()}` (same file; pass its horizontal
-  padding if it isn't `theme.space[4]`) after its `background` and `padding`:
-  the native arrow ignores `padding-right` and sits against the border. A grid
-  item holding a select needs `min-width: 0`, or a long option (country,
-  language) widens the column past a phone's screen
+  A grid item holding a select needs `min-width: 0`, or a long option
+  (country, language) widens the column past a phone's screen
+- Dropdowns: always `Select` from `src/components/ui/Select.ts` — `$size`
+  (`md` forms and dialogs, `sm` toolbars and lists, with `noIosZoom`),
+  `$surface` (`primary` / `secondary` / `tertiary` background), `$fullWidth`
+  (a block under its label). It draws its own chevron inset like the text
+  (the native arrow ignores `padding-right`). For layout use
+  `styled(Select).attrs({ ... })` (width, flex, min-height); never a new
+  `styled.select` or reactstrap's `<Input type="select">` (its `background`
+  overrides erased Bootstrap's arrow)
 - Print styles: Components hide navbar and use `@media print` for print views
 
 ### User Feedback & Dialogs

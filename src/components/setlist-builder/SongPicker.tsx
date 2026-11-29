@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import styled, { css } from "styled-components";
 import { useDraggable } from "@dnd-kit/core";
 import { theme } from "../../theme";
-import { noIosZoom } from "../ui/fields";
 import type { Song } from "../../services/songsService";
 import type { InputCapabilities } from "../../hooks/useInputCapabilities";
 import { usePickerState } from "../../hooks/usePickerState";
@@ -27,6 +26,7 @@ import { PickerFilterChip } from "./PickerFilterChip";
 import { formatSignalLine } from "./signalLine";
 import { displayName } from "../../lib/isoCodes";
 import { pickerDragId } from "./pickerDnd";
+import { Select } from "../ui/Select";
 
 export interface SongPickerProps {
   /** Not yet in the setlist. */
@@ -714,15 +714,10 @@ const FiltersToggle = styled.button<{ $touch: boolean }>`
   }
 `;
 
-const SortSelect = styled.select<{ $touch: boolean }>`
+const SortSelect = styled(Select).attrs({ $size: "sm" as const })<{ $touch: boolean }>`
   min-height: ${(props) => touchSize(props.$touch)};
-  padding: 0 ${theme.space[3]};
-  border-radius: ${theme.radius.base};
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: ${theme.fontSizes.bodySm};
-  ${noIosZoom}
+  padding-top: 0;
+  padding-bottom: 0;
   max-width: 60%;
 `;
 

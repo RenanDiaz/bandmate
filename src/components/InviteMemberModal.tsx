@@ -6,6 +6,7 @@ import styled from "styled-components";
 import { theme } from "../theme";
 import { createBandInvitation } from "../services/bandMembersService";
 import type { BandRole } from "../services/bandMembersService";
+import { Select } from "./ui/Select";
 
 interface Props {
   bandId: number;
@@ -304,29 +305,6 @@ const Input = styled.input`
   padding: ${theme.space[3]} ${theme.space[4]};
   border-radius: ${theme.radius.base};
   font-size: ${theme.fontSizes.body};
-  transition: all ${theme.transitions.fast} ease;
-  font-family: ${theme.fonts.sans};
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-`;
-
-const Select = styled.select`
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[3]} ${theme.space[4]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.body};
-  cursor: pointer;
   transition: all ${theme.transitions.fast} ease;
   font-family: ${theme.fonts.sans};
 

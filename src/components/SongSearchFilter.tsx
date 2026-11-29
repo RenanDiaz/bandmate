@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { noIosZoom, selectChevron } from "./ui/fields";
 import { DEFAULT_FILTERS, DEFAULT_SHEET_MUSIC_FILTER } from "../utils/songFilters";
 import type { SortOption, FilterField, FilterState, FilterOptions, SheetMusicFilter } from "../utils/songFilters";
+import { Select } from "./ui/Select";
 
 export type { SortOption, FilterField, FilterState, FilterOptions } from "../utils/songFilters";
 
@@ -297,30 +297,11 @@ const ControlsGroup = styled.div`
   }
 `;
 
-const SortSelect = styled.select`
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  padding: ${theme.space[3]};
-  border-radius: ${theme.radius.base};
-  font-size: ${theme.fontSizes.bodySm};
-  ${noIosZoom}
+const SortSelect = styled(Select).attrs({ $size: "sm" as const, $surface: "secondary" as const })`
+  /* As tall as the Filters button next to it. */
+  min-height: 44px;
   font-weight: ${theme.fontWeights.medium};
-  cursor: pointer;
-  transition: all ${theme.transitions.fast} ease;
-  font-family: ${theme.fonts.sans};
   min-width: 160px;
-  ${selectChevron(theme.space[3])}
-
-  &:focus {
-    outline: none;
-    border-color: ${theme.colors.brand.primary};
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
-  }
-
-  &:hover {
-    border-color: var(--color-border-strong);
-  }
 
   @media (max-width: ${theme.breakpoints.md}) {
     flex: 1;

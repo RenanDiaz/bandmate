@@ -24,6 +24,7 @@ import { getBandShows } from "../services/showsService";
 import type { Setlist } from "../services/setlistsService";
 import type { Show } from "../services/showsService";
 import { isPermissionDenied } from "../services/permissionError";
+import { Select } from "./ui/Select";
 
 interface Props {
   rehearsal: Rehearsal | null;
@@ -179,11 +180,12 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editShowId">{t('rehearsals.linkShow')}</StyledLabel>
-                <StyledSelect
-                  type="select"
+                <Select
+                  $surface="tertiary"
+                  $fullWidth
                   id="editShowId"
                   value={showId}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setShowId(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setShowId(e.target.value)}
                 >
                   <option value="">{t('rehearsals.noShow')}</option>
                   {shows.map((show) => (
@@ -191,17 +193,18 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
                       {show.name} ({show.event_date})
                     </option>
                   ))}
-                </StyledSelect>
+                </Select>
               </FormGroup>
             </Col>
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editSetlistId">{t('rehearsals.linkSetlist')}</StyledLabel>
-                <StyledSelect
-                  type="select"
+                <Select
+                  $surface="tertiary"
+                  $fullWidth
                   id="editSetlistId"
                   value={setlistId}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setSetlistId(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setSetlistId(e.target.value)}
                 >
                   <option value="">{t('rehearsals.noSetlist')}</option>
                   {setlists.map((setlist) => (
@@ -209,23 +212,24 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
                       {setlist.name} ({setlist.songs?.length || 0} {t('setlists.songs').toLowerCase()})
                     </option>
                   ))}
-                </StyledSelect>
+                </Select>
               </FormGroup>
             </Col>
           </Row>
 
           <FormGroup>
             <StyledLabel for="editStatus">{t('rehearsals.status')}</StyledLabel>
-            <StyledSelect
-              type="select"
+            <Select
+              $surface="tertiary"
+              $fullWidth
               id="editStatus"
               value={status}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setStatus(e.target.value as RehearsalStatus)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value as RehearsalStatus)}
             >
               <option value="scheduled">{t('rehearsals.statusScheduled')}</option>
               <option value="completed">{t('rehearsals.statusCompleted')}</option>
               <option value="cancelled">{t('rehearsals.statusCancelled')}</option>
-            </StyledSelect>
+            </Select>
           </FormGroup>
 
           <FormGroup>
@@ -339,25 +343,6 @@ const StyledInput = styled(Input)`
 
   &::-webkit-calendar-picker-indicator {
     filter: invert(1);
-  }
-`;
-
-const StyledSelect = styled(Input)`
-  background: var(--color-bg-tertiary) !important;
-  border: 1px solid var(--color-border) !important;
-  color: var(--color-text-primary) !important;
-  border-radius: ${theme.radius.base} !important;
-  padding: ${theme.space[3]} !important;
-  font-size: ${theme.fontSizes.body} !important;
-
-  &:focus {
-    border-color: ${theme.colors.brand.primary} !important;
-    box-shadow: 0 0 0 2px ${theme.colors.brand.primary}30 !important;
-  }
-
-  option {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-primary);
   }
 `;
 

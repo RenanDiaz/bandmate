@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../../theme";
 import { INSTRUMENT_OPTIONS } from "../../services/songSheetMusicService";
+import { Select } from "../ui/Select";
 
 export type UploadQueueStatus = "pending" | "uploading" | "done" | "failed";
 
@@ -198,6 +199,7 @@ const Field = styled.input<{ $invalid: boolean }>`
   ${({ $invalid }) => ($invalid ? `border-color: ${theme.colors.semantic.error};` : "")}
 `;
 
-const SelectField = styled.select`
-  ${fieldCss}
+const SelectField = styled(Select).attrs({ $size: "sm" as const, $surface: "secondary" as const })`
+  width: 100%;
+  font-size: ${theme.fontSizes.body};
 `;
