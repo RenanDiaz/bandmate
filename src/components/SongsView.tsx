@@ -17,7 +17,16 @@ import { EditSongModal } from "./EditSongModal";
 import { ImportSongsModal } from "./ImportSongsModal";
 import { NewRequestModal } from "./NewRequestModal";
 import { SongSearchFilter } from "./SongSearchFilter";
-import { processSongs, DEFAULT_FILTERS, type SortOption, type FilterOptions } from "../utils/songFilters";
+import {
+  processSongs,
+  DEFAULT_FILTERS,
+  DEFAULT_SHEET_MUSIC_FILTER,
+  type SortOption,
+  type FilterOptions,
+  type SheetMusicFilter,
+} from "../utils/songFilters";
+import { getSheetMusicSummary, getInstrumentLabel, type SheetMusicSummary } from "../services/songSheetMusicService";
+import { getPreferredInstrument } from "../services/sheetMusicPreferencesService";
 import { SEO } from "./SEO";
 import { ConfirmModal } from "./ConfirmModal";
 import { useToast } from "../context/useToast";
@@ -50,6 +59,10 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("artist_title_asc");
   const [filters, setFilters] = useState<FilterOptions>({ ...DEFAULT_FILTERS });
+  const [sheetMusicFilter, setSheetMusicFilter] = useState<SheetMusicFilter>({ ...DEFAULT_SHEET_MUSIC_FILTER });
+  // Per-song PDF count and instruments; null when it couldn't be loaded
+  // (no badges, no sheet-music filters, no toast).
+  const [sheetMusicSummary, setSheetMusicSummary] = useState<SheetMusicSummary | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
@@ -64,8 +77,27 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
     }
   };
 
+  // Device-local, set by picking a PDF in performance mode
+  const preferredInstrument = selectedBand ? getPreferredInstrument(selectedBand.id) : null;
+
   // Process songs with filters and search
-  const filteredSongs = processSongs(songs, searchQuery, filters, sortBy);
+  const filteredSongs = processSongs(songs, searchQuery, filters, sortBy, {
+    filter: sheetMusicFilter,
+    context: { summary: sheetMusicSummary, instrument: preferredInstrument },
+  });
+
+  const loadSheetMusicSummary = useCallback(async () => {
+    if (!selectedBand) {
+      setSheetMusicSummary(null);
+      return;
+    }
+    try {
+      setSheetMusicSummary(await getSheetMusicSummary(selectedBand.id));
+    } catch (error) {
+      console.error("Failed to load the sheet music summary:", error);
+      setSheetMusicSummary(null);
+    }
+  }, [selectedBand]);
 
   const loadSongs = useCallback(async () => {
     if (!selectedBand) {
@@ -88,11 +120,13 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
   useEffect(() => {
     if (user && selectedBand) {
       loadSongs();
+      loadSheetMusicSummary();
     } else {
       setSongs([]);
+      setSheetMusicSummary(null);
       setLoading(false);
     }
-  }, [user, selectedBand, loadSongs]);
+  }, [user, selectedBand, loadSongs, loadSheetMusicSummary]);
 
   const handleEditSong = (song: Song) => {
     setEditingSong(song);
@@ -261,6 +295,9 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
                 onSortChange={setSortBy}
                 filters={filters}
                 onFilterChange={setFilters}
+                sheetMusicFilter={sheetMusicSummary ? sheetMusicFilter : undefined}
+                onSheetMusicFilterChange={setSheetMusicFilter}
+                preferredInstrumentLabel={preferredInstrument ? getInstrumentLabel(preferredInstrument) : null}
                 resultsCount={filteredSongs.length}
                 totalCount={songs.length}
               />
@@ -285,6 +322,7 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
                   onResetTransposition={handleResetTransposition}
                   onRequestAction={handleRequestAction}
                   canEdit={canEdit}
+                  sheetMusicSummary={sheetMusicSummary}
                 />
               )}
             </>
@@ -294,7 +332,11 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
         <EditSongModal
           song={editingSong}
           isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            // PDFs may have been added, replaced or removed in the modal
+            loadSheetMusicSummary();
+          }}
           onSave={handleSaveSong}
         />
 

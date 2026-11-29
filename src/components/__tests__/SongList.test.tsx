@@ -70,3 +70,23 @@ describe("SongList card details", () => {
     expect(screen.queryByRole("button", { name: /Details/ })).toBeNull();
   });
 });
+
+describe("SongList sheet music badge (sheet music spec AC1)", () => {
+  it("shows the PDF count when the song has sheet music", () => {
+    const summary = new Map([["s1", { count: 3, instruments: new Set(["bass"]) }]]);
+    renderApp(
+      <SongList songs={[song]} onEdit={vi.fn()} onDelete={vi.fn()} onPerform={vi.fn()} canEdit={false} sheetMusicSummary={summary} />,
+      { ctx: bandContext() }
+    );
+    const badge = screen.getByLabelText("3 sheet music PDFs");
+    expect(badge.textContent).toContain("3");
+  });
+
+  it("shows nothing without sheet music or without a summary", () => {
+    renderApp(
+      <SongList songs={[song]} onEdit={vi.fn()} onDelete={vi.fn()} onPerform={vi.fn()} canEdit={false} sheetMusicSummary={null} />,
+      { ctx: bandContext() }
+    );
+    expect(document.querySelector(".bi-file-earmark-music")).toBeNull();
+  });
+});

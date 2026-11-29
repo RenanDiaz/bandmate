@@ -254,6 +254,45 @@ export async function replaceSheetMusicFile(
   return { sheetMusic: data, droppedTimingPages: droppedPages };
 }
 
+/** What the song library shows about one song's sheet music. */
+export interface SongSheetMusicSummary {
+  count: number;
+  /** Instrument values of its PDFs (untagged PDFs add nothing). */
+  instruments: Set<string>;
+}
+
+export type SheetMusicSummary = Map<string, SongSheetMusicSummary>;
+
+/** Groups `song_id, instrument` rows by song. Pure; songs without PDFs have no entry. */
+export function summarizeSheetMusic(rows: Array<{ song_id: string; instrument?: string | null }>): SheetMusicSummary {
+  const summary: SheetMusicSummary = new Map();
+  for (const row of rows) {
+    let entry = summary.get(row.song_id);
+    if (!entry) {
+      entry = { count: 0, instruments: new Set() };
+      summary.set(row.song_id, entry);
+    }
+    entry.count += 1;
+    if (row.instrument) entry.instruments.add(row.instrument);
+  }
+  return summary;
+}
+
+/**
+ * Sheet music count and instruments of every song of a band, in one query
+ * (docs/specs/sheet-music-management.md §2.6). Rejects on any error: the
+ * library then renders without badges or sheet-music filters.
+ */
+export async function getSheetMusicSummary(bandId: number): Promise<SheetMusicSummary> {
+  const { data, error } = await supabase
+    .from("song_sheet_music")
+    .select("song_id, instrument, songs!inner(band_id)")
+    .eq("songs.band_id", bandId);
+
+  if (error) throw error;
+  return summarizeSheetMusic((data ?? []) as Array<{ song_id: string; instrument?: string | null }>);
+}
+
 /**
  * Update a sheet music entry
  */

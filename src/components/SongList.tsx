@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Song } from "../services/songsService";
 import type { RequestType } from "../services/requestsService";
+import type { SheetMusicSummary } from "../services/songSheetMusicService";
 import styled from "styled-components";
 import { theme } from "../theme";
 import {
@@ -23,6 +24,8 @@ interface Props {
   onResetTransposition?: (songId: string) => void;
   onRequestAction?: (song: Song, requestType: RequestType) => void;
   canEdit: boolean;
+  /** PDF count per song for the badge; null/absent hides it. */
+  sheetMusicSummary?: SheetMusicSummary | null;
 }
 
 const formatDuration = (seconds: number): string => {
@@ -42,7 +45,8 @@ const SongCardItem: FC<{
   onResetTransposition?: (songId: string) => void;
   onRequestAction?: (song: Song, requestType: RequestType) => void;
   canEdit: boolean;
-}> = ({ song, onEdit, onDelete, onPerform, onTranspose, onResetTransposition, onRequestAction, canEdit }) => {
+  sheetMusicCount: number;
+}> = ({ song, onEdit, onDelete, onPerform, onTranspose, onResetTransposition, onRequestAction, canEdit, sheetMusicCount }) => {
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
   const [transposing, setTransposing] = useState(false);
@@ -71,7 +75,9 @@ const SongCardItem: FC<{
     }
   };
 
-  const hasMeta = Boolean(song.key || song.tempo || song.duration || (song.tags && song.tags.length > 0));
+  const hasMeta = Boolean(
+    song.key || song.tempo || song.duration || (song.tags && song.tags.length > 0) || sheetMusicCount > 0
+  );
   const toggleExpanded = () => {
     if (hasDetails) setIsExpanded((prev) => !prev);
   };
@@ -164,6 +170,15 @@ const SongCardItem: FC<{
               <MetadataBadge>
                 <i className="bi bi-clock"></i>
                 {formatDuration(song.duration)}
+              </MetadataBadge>
+            )}
+            {sheetMusicCount > 0 && (
+              <MetadataBadge
+                title={t("songs.sheetMusicCount", { count: sheetMusicCount })}
+                aria-label={t("songs.sheetMusicCount", { count: sheetMusicCount })}
+              >
+                <i className="bi bi-file-earmark-music"></i>
+                {sheetMusicCount}
               </MetadataBadge>
             )}
             {song.tags?.map((tag, index) => (
@@ -272,7 +287,8 @@ export const SongList: FC<Props> = ({
   onTranspose,
   onResetTransposition,
   onRequestAction,
-  canEdit
+  canEdit,
+  sheetMusicSummary,
 }) => {
   return (
     <SongsGrid>
@@ -287,6 +303,7 @@ export const SongList: FC<Props> = ({
           onResetTransposition={onResetTransposition}
           onRequestAction={onRequestAction}
           canEdit={canEdit}
+          sheetMusicCount={sheetMusicSummary?.get(song.id)?.count ?? 0}
         />
       ))}
     </SongsGrid>

@@ -75,6 +75,53 @@ export function filterByOptions(songs: Song[], filters: FilterOptions): Song[] {
   );
 }
 
+// ============================================
+// Sheet music filters (docs/specs/sheet-music-management.md, Phase 1)
+// ============================================
+
+export interface SheetMusicFilter {
+  /** Has any PDF / has none / ignore. */
+  sheetMusic: FilterState;
+  /** Only songs with no PDF tagged with the preferred instrument. */
+  missingInstrument: boolean;
+}
+
+export const DEFAULT_SHEET_MUSIC_FILTER: SheetMusicFilter = { sheetMusic: "any", missingInstrument: false };
+
+export interface SheetMusicFilterContext {
+  /** Per-song summary; null when it couldn't be loaded (the filter is skipped). */
+  summary: Map<string, { count: number; instruments: Set<string> }> | null;
+  /** This device's preferred instrument for the band; null skips `missingInstrument`. */
+  instrument: string | null;
+}
+
+/** Number of sheet-music filters that actually apply in this context. */
+export function activeSheetMusicFilterCount(filter: SheetMusicFilter, ctx: SheetMusicFilterContext): number {
+  if (!ctx.summary) return 0;
+  return (filter.sheetMusic !== "any" ? 1 : 0) + (filter.missingInstrument && ctx.instrument ? 1 : 0);
+}
+
+/**
+ * Filters by sheet music. Without a summary nothing is filtered; without a
+ * preferred instrument `missingInstrument` is ignored. A song with no PDF at
+ * all is missing every instrument.
+ */
+export function filterBySheetMusic(songs: Song[], filter: SheetMusicFilter, ctx: SheetMusicFilterContext): Song[] {
+  const { summary, instrument } = ctx;
+  if (!summary) return songs;
+  const checkMissing = filter.missingInstrument && !!instrument;
+  if (filter.sheetMusic === "any" && !checkMissing) return songs;
+
+  return songs.filter((song) => {
+    const entry = summary.get(song.id);
+    const has = !!entry && entry.count > 0;
+    if (filter.sheetMusic === "has" && !has) return false;
+    if (filter.sheetMusic === "none" && has) return false;
+    if (checkMissing && entry?.instruments.has(instrument as string)) return false;
+    return true;
+  });
+}
+
 /**
  * Sort songs by the selected option
  */
@@ -157,7 +204,8 @@ export function processSongs(
   songs: Song[],
   searchQuery: string,
   filters: FilterOptions,
-  sortBy: SortOption
+  sortBy: SortOption,
+  sheetMusic?: { filter: SheetMusicFilter; context: SheetMusicFilterContext }
 ): Song[] {
   let processed = songs;
 
@@ -166,6 +214,9 @@ export function processSongs(
 
   // Apply content filters
   processed = filterByOptions(processed, filters);
+
+  // Apply sheet music filters
+  if (sheetMusic) processed = filterBySheetMusic(processed, sheetMusic.filter, sheetMusic.context);
 
   // Apply sorting
   processed = sortSongs(processed, sortBy);

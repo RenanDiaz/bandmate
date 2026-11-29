@@ -380,7 +380,8 @@
       "key": "Tonalidad",
       "tempo": "Tempo",
       "duration": "Duración",
-      "tags": "Etiquetas"
+      "tags": "Etiquetas",
+      "sheetMusic": "Partituras"
     },
     "filterState": {
       "any": "Cualquiera",
@@ -423,7 +424,11 @@
     "loadError": "No se pudo cargar la canción",
     "showDetails": "Detalles",
     "hideDetails": "Ocultar detalles",
-    "keepValue": "Mantener \"{{value}}\""
+    "keepValue": "Mantener \"{{value}}\"",
+    "missingMyInstrument": "Falta mi instrumento ({{instrument}})",
+    "missingMyInstrumentHint": "Para ver las canciones sin PDF de tu instrumento, elige en el modo de presentación un PDF marcado con él: este dispositivo lo recuerda.",
+    "sheetMusicCount_one": "{{count}} partitura en PDF",
+    "sheetMusicCount_other": "{{count}} partituras en PDF"
   },
   "setlists": {
     "title": "Setlists",

@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../theme";
 import { noIosZoom } from "./ui/fields";
-import { DEFAULT_FILTERS } from "../utils/songFilters";
-import type { SortOption, FilterField, FilterState, FilterOptions } from "../utils/songFilters";
+import { DEFAULT_FILTERS, DEFAULT_SHEET_MUSIC_FILTER } from "../utils/songFilters";
+import type { SortOption, FilterField, FilterState, FilterOptions, SheetMusicFilter } from "../utils/songFilters";
 
 export type { SortOption, FilterField, FilterState, FilterOptions } from "../utils/songFilters";
 
@@ -32,6 +32,11 @@ interface Props {
   onFilterChange: (filters: FilterOptions) => void;
   resultsCount: number;
   totalCount: number;
+  /** Sheet music filters; absent when the summary couldn't be loaded (rows hidden). */
+  sheetMusicFilter?: SheetMusicFilter;
+  onSheetMusicFilterChange?: (filter: SheetMusicFilter) => void;
+  /** Label of this device's preferred instrument; null shows how to set one. */
+  preferredInstrumentLabel?: string | null;
 }
 
 export const SongSearchFilter = ({
@@ -43,11 +48,21 @@ export const SongSearchFilter = ({
   onFilterChange,
   resultsCount,
   totalCount,
+  sheetMusicFilter,
+  onSheetMusicFilterChange,
+  preferredInstrumentLabel = null,
 }: Props) => {
   const { t } = useTranslation();
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
-  const activeFilterCount = Object.values(filters).filter((state) => state !== "any").length;
+  const sheetMusicActive = sheetMusicFilter
+    ? (sheetMusicFilter.sheetMusic !== "any" ? 1 : 0) +
+      (sheetMusicFilter.missingInstrument && preferredInstrumentLabel ? 1 : 0)
+    : 0;
+  const activeFilterCount = Object.values(filters).filter((state) => state !== "any").length + sheetMusicActive;
+  const setSheetMusic = (patch: Partial<SheetMusicFilter>) => {
+    if (sheetMusicFilter && onSheetMusicFilterChange) onSheetMusicFilterChange({ ...sheetMusicFilter, ...patch });
+  };
   const hasActiveFilters = activeFilterCount > 0;
 
   return (
@@ -127,11 +142,53 @@ export const SongSearchFilter = ({
                 </SegmentedControl>
               </FilterRow>
             ))}
+
+            {sheetMusicFilter && (
+              <>
+                <FilterRow>
+                  <FilterFieldLabel>
+                    <i className="bi bi-file-earmark-music"></i>
+                    {t("songs.filterFields.sheetMusic")}
+                  </FilterFieldLabel>
+                  <SegmentedControl role="group">
+                    {FILTER_STATES.map(({ state, labelKey: stateLabelKey }) => (
+                      <SegmentButton
+                        key={state}
+                        type="button"
+                        $active={sheetMusicFilter.sheetMusic === state}
+                        $variant={state}
+                        onClick={() => setSheetMusic({ sheetMusic: state })}
+                      >
+                        {t(stateLabelKey)}
+                      </SegmentButton>
+                    ))}
+                  </SegmentedControl>
+                </FilterRow>
+                {preferredInstrumentLabel ? (
+                  <MissingInstrumentLabel>
+                    <input
+                      type="checkbox"
+                      checked={sheetMusicFilter.missingInstrument}
+                      onChange={(e) => setSheetMusic({ missingInstrument: e.target.checked })}
+                    />
+                    {t("songs.missingMyInstrument", { instrument: preferredInstrumentLabel })}
+                  </MissingInstrumentLabel>
+                ) : (
+                  <MissingInstrumentHint>
+                    <i className="bi bi-info-circle"></i>
+                    {t("songs.missingMyInstrumentHint")}
+                  </MissingInstrumentHint>
+                )}
+              </>
+            )}
           </FilterRows>
 
           {hasActiveFilters && (
             <ClearFiltersButton
-              onClick={() => onFilterChange({ ...DEFAULT_FILTERS })}
+              onClick={() => {
+                onFilterChange({ ...DEFAULT_FILTERS });
+                if (sheetMusicFilter) onSheetMusicFilterChange?.({ ...DEFAULT_SHEET_MUSIC_FILTER });
+              }}
               type="button"
             >
               {t('songs.clearAllFilters')}
@@ -373,6 +430,35 @@ const FilterFieldLabel = styled.span`
   i {
     color: ${theme.colors.brand.primary};
     font-size: ${theme.fontSizes.body};
+  }
+`;
+
+const MissingInstrumentLabel = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  font-size: ${theme.fontSizes.bodySm};
+  color: var(--color-text-primary);
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: ${theme.colors.brand.primary};
+    cursor: pointer;
+  }
+`;
+
+const MissingInstrumentHint = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: ${theme.space[2]};
+  font-size: ${theme.fontSizes.bodyXs};
+  color: var(--color-text-secondary);
+
+  i {
+    margin-top: 2px;
   }
 `;
 

@@ -382,7 +382,8 @@
       "key": "Key",
       "tempo": "Tempo",
       "duration": "Duration",
-      "tags": "Tags"
+      "tags": "Tags",
+      "sheetMusic": "Sheet music"
     },
     "filterState": {
       "any": "Any",
@@ -423,7 +424,11 @@
     "loadError": "Could not load the song",
     "showDetails": "Details",
     "hideDetails": "Hide details",
-    "keepValue": "Keep \"{{value}}\""
+    "keepValue": "Keep \"{{value}}\"",
+    "missingMyInstrument": "Missing my instrument ({{instrument}})",
+    "missingMyInstrumentHint": "To find songs without a PDF for your instrument, pick a PDF tagged with it in performance mode: this device remembers it.",
+    "sheetMusicCount_one": "{{count}} sheet music PDF",
+    "sheetMusicCount_other": "{{count}} sheet music PDFs"
   },
   "setlists": {
     "title": "Setlists",
