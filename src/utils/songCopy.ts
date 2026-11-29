@@ -1,4 +1,4 @@
-import type { Song } from "../services/songsService";
+import type { CreateSongInput, Song } from "../services/songsService";
 
 /**
  * What a song copied from another of the user's bands brings into the
@@ -113,4 +113,38 @@ export function copiedKeyOf(song: Pick<Song, "key" | "original_key">): CopiedKey
 export function originalKeyToSave(copied: CopiedKey | null, formKey: string): string | undefined {
   if (!copied || formKey.trim() !== copied.key) return undefined;
   return copied.originalKey;
+}
+
+const optionalText = (value: string | null | undefined) => text(value) ?? undefined;
+const optionalNum = (value: number | null | undefined) => (value === null || value === undefined ? undefined : value);
+
+/**
+ * The insert for a copy of `song` in band `bandId`, with no form in between
+ * (bulk copy, Phase 2). Same fields as `fillFormFromSong`; `original_key` only
+ * for a transposed source; never the backing-track flag or line timings.
+ */
+export function songCopyInput(song: CopyableSong, bandId: number): CreateSongInput {
+  const tags = song.tags?.filter((tag) => tag.trim());
+  return {
+    band_id: bandId,
+    title: song.title,
+    artist: optionalText(song.artist),
+    album: optionalText(song.album),
+    album_art: optionalText(song.album_art),
+    release_date: optionalText(song.release_date),
+    spotify_url: optionalText(song.spotify_url),
+    lyrics: optionalText(song.lyrics),
+    chords: optionalText(song.chords),
+    key: optionalText(song.key),
+    original_key: copiedKeyOf(song)?.originalKey,
+    tempo: optionalNum(song.tempo),
+    duration: optionalNum(song.duration),
+    time_signature: optionalNum(song.time_signature),
+    popularity: optionalNum(song.popularity),
+    energy: optionalNum(song.energy),
+    danceability: optionalNum(song.danceability),
+    tags: tags && tags.length > 0 ? tags : undefined,
+    language: optionalText(song.language),
+    country: optionalText(song.country),
+  };
 }

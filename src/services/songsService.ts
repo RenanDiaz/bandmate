@@ -211,6 +211,30 @@ export async function createSong(song: CreateSongInput) {
   return data;
 }
 
+/**
+ * Several songs in one insert, all or nothing (copy songs from another band,
+ * docs/specs/copy-songs-between-bands.md §2.10). An RLS refusal (42501) is a
+ * `PermissionError`.
+ */
+export async function createSongs(songs: CreateSongInput[]): Promise<Song[]> {
+  if (songs.length === 0) return [];
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+
+  if (!user) throw new Error("User not authenticated");
+
+  const { data, error } = await supabase
+    .from("songs")
+    .insert(songs.map((song) => ({ ...song, user_id: user.id })))
+    .select();
+
+  if (error) {
+    if (error.code === "42501") throw new PermissionError("songs.insert");
+    throw error;
+  }
+  return data || [];
+}
+
 export async function updateSong(songId: string, updates: UpdateSongInput) {
   const { data: userData } = await supabase.auth.getUser();
   const user = userData.user;

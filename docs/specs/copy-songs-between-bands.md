@@ -1,6 +1,6 @@
 # Spec: Copy songs between your bands
 
-> **Status:** Phase 1 implemented (PR 1.1), manual validation pending; Phase 2 not started · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 2.1), manual validation pending · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
@@ -139,10 +139,11 @@
 
 | Piece | Where |
 |-------|-------|
-| Bulk insert | `createSongs(inputs)` in `songsService.ts` (one insert, refused rows → `PermissionError` like `createSong`) |
-| Dialog | `src/components/songs/CopySongsFromBandModal.tsx`: band select (other bands from `BandContext.bands`), search (`filterBySearch`), checkboxes, "Already here" from `findSongMatches` against the current band |
+| Bulk insert | `createSongs(inputs)` in `songsService.ts` (one insert; an RLS refusal, 42501, → `PermissionError`) → `src/services/__tests__/songsForBands.test.ts` |
+| Insert of one copy (pure) | `songCopyInput(song, bandId)` in `src/utils/songCopy.ts` (same fields as the form copy) → `songCopy.test.ts` |
+| Dialog | `src/components/songs/CopySongsFromBandModal.tsx`: band select (other bands from `BandContext.bands`, by name), light rows via `getSongsForBands`, search on title + artist (`normalizeForMatch`), sorted by normalized title, checkboxes + Select all (skips songs already here), "Already here" from `findDuplicateSong`; full rows via `getSongsByIds` only on Copy |
 | Entry point | `SongsView.tsx`, next to **Import sheet music** |
-| Tests | DOM test of the modal (`// @vitest-environment jsdom`, services mocked) |
+| Tests | `src/components/songs/__tests__/CopySongsFromBandModal.test.tsx` (jsdom, services mocked) |
 
 ## 5. Phases and PRs
 

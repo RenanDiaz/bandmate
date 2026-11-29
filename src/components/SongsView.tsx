@@ -16,6 +16,8 @@ import { SongList } from "./SongList";
 import { EditSongModal } from "./EditSongModal";
 import { ImportSongsModal } from "./ImportSongsModal";
 import { ImportSheetMusicModal } from "./sheet-music/ImportSheetMusicModal";
+import { CopySongsFromBandModal } from "./songs/CopySongsFromBandModal";
+import { useBandContext } from "../context/useBandContext";
 import { NewRequestModal } from "./NewRequestModal";
 import { SongSearchFilter } from "./SongSearchFilter";
 import {
@@ -53,6 +55,9 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isSheetMusicImportOpen, setIsSheetMusicImportOpen] = useState(false);
+  const [isCopyFromBandOpen, setIsCopyFromBandOpen] = useState(false);
+  const { bands } = useBandContext();
+  const otherBands = bands.filter((band) => band.id !== selectedBand?.id);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestSong, setRequestSong] = useState<Song | null>(null);
   const [requestType, setRequestType] = useState<RequestType | null>(null);
@@ -266,6 +271,12 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
                   {t("sheetMusic.import.open")}
                 </ActionButton>
               )}
+              {canEdit && otherBands.length > 0 && (
+                <ActionButton onClick={() => setIsCopyFromBandOpen(true)}>
+                  <i className="bi bi-files"></i>
+                  {t("songs.copyFromBand.open")}
+                </ActionButton>
+              )}
               {songs.length > 0 && (
                 <ActionButton onClick={() => navigate("/songs/print")}>
                   <i className="bi bi-printer"></i>
@@ -365,6 +376,17 @@ const SongsView: FC<Props> = ({ user, selectedBand }) => {
             songs={songs}
             summary={sheetMusicSummary}
             onImported={loadSheetMusicSummary}
+          />
+        )}
+
+        {canEdit && otherBands.length > 0 && (
+          <CopySongsFromBandModal
+            isOpen={isCopyFromBandOpen}
+            onClose={() => setIsCopyFromBandOpen(false)}
+            targetBand={selectedBand}
+            sourceBands={otherBands}
+            targetSongs={songs}
+            onCopied={loadSongs}
           />
         )}
 
