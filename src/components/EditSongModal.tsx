@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import styled from "styled-components";
 import { theme } from "../theme";
+import { selectChevron } from "./ui/fields";
 import type { Song, UpdateSongInput, SectionTiming, LineTiming } from "../services/songsService";
 import { metadataService } from "../services/metadataService";
 import { SectionEditor } from "./SectionEditor";
@@ -772,6 +773,9 @@ const FormGroup = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${theme.space[2]};
+  /* A grid item: without this, a select with long options (country,
+     language) keeps the column as wide as its longest option on phones. */
+  min-width: 0;
 `;
 
 const Label = styled.label`
@@ -822,6 +826,7 @@ const Input = styled.input`
 `;
 
 const Select = styled.select`
+  max-width: 100%;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
@@ -833,6 +838,7 @@ const Select = styled.select`
   cursor: pointer;
   height: 48px;
   line-height: 1.5;
+  ${selectChevron()}
 
   &:focus {
     outline: none;

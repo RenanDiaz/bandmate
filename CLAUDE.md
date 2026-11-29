@@ -845,7 +845,12 @@ Reference `src/theme.ts` for the design system. Key patterns:
   always with an explicit `type` (a native `<button>` inside `<Form>` submits)
 - Form fields: a text field or select styled under 16px adds `${noIosZoom}`
   (`src/components/ui/fields.ts`) after its `font-size`, or iOS zooms the page
-  when it gets focus (16px on touch screens, the compact size with a mouse)
+  when it gets focus (16px on touch screens, the compact size with a mouse).
+  A styled select adds `${selectChevron()}` (same file; pass its horizontal
+  padding if it isn't `theme.space[4]`) after its `background` and `padding`:
+  the native arrow ignores `padding-right` and sits against the border. A grid
+  item holding a select needs `min-width: 0`, or a long option (country,
+  language) widens the column past a phone's screen
 - Print styles: Components hide navbar and use `@media print` for print views
 
 ### User Feedback & Dialogs
