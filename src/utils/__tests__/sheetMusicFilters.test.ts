@@ -28,8 +28,8 @@ const f = (patch: Partial<SheetMusicFilter>): SheetMusicFilter => ({ ...DEFAULT_
 
 describe("summarizeSheetMusic", () => {
   it("counts PDFs and collects tagged instruments per song", () => {
-    expect(summary.get("a")).toEqual({ count: 2, instruments: new Set(["bass", "guitar"]) });
-    expect(summary.get("c")).toEqual({ count: 1, instruments: new Set() });
+    expect(summary.get("a")).toEqual({ count: 2, instruments: new Set(["bass", "guitar"]), names: [] });
+    expect(summary.get("c")).toEqual({ count: 1, instruments: new Set(), names: [] });
     expect(summary.has("d")).toBe(false);
   });
 });

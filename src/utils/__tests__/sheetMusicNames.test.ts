@@ -37,6 +37,13 @@ describe("suggestSheetMusicName", () => {
     expect(suggestSheetMusicName("persiana americana (guitarra).PDF", "Persiana Americana")).toBe("Guitarra");
   });
 
+  it("skips the artist's words before the title", () => {
+    expect(suggestSheetMusicName("SODA_Persiana_Americana_GTR.pdf", "Persiana Americana", "Soda Stereo")).toBe("GTR");
+    expect(suggestSheetMusicName("Soda - Persiana americana.pdf", "Persiana Americana", "Soda Stereo")).toBe(
+      "Soda - Persiana americana"
+    );
+  });
+
   it("keeps the name when it doesn't start with the title, or is only the title", () => {
     expect(suggestSheetMusicName("Bajo - De musica ligera.pdf", "De música ligera")).toBe("Bajo - De musica ligera");
     expect(suggestSheetMusicName("De musica ligera.pdf", "De música ligera")).toBe("De musica ligera");

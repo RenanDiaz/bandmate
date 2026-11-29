@@ -1228,6 +1228,39 @@
       "uploading": "Uploading",
       "done": "Uploaded",
       "failed": "Upload failed"
+    },
+    "import": {
+      "open": "Import sheet music",
+      "title": "Import sheet music",
+      "intro": "Add many PDFs at once. Each file is matched to a song by its title; you check the matches before anything is uploaded.",
+      "dropHere": "Drop PDFs here",
+      "pickFiles": "Choose PDFs",
+      "pickFolder": "Choose a folder",
+      "limits": "PDF only, up to 50 MB each and {{max}} files per import",
+      "truncated": "{{count}} more files were left out: an import takes up to {{max}}.",
+      "reviewCounts": "{{files}} files · {{ready}} ready to upload",
+      "needsAttention_one": "Show only the {{count}} to check",
+      "needsAttention_other": "Show only the {{count}} to check",
+      "includeFile": "Upload {{name}}",
+      "song": "Song",
+      "pickSong": "Pick a song…",
+      "chip": {
+        "matched": "Matched",
+        "ambiguous": "Check the song",
+        "unmatched": "No match",
+        "duplicate": "Already uploaded",
+        "uploading": "Uploading",
+        "done": "Uploaded",
+        "failed": "Failed"
+      },
+      "summaryUploaded_one": "{{count}} PDF uploaded",
+      "summaryUploaded_other": "{{count}} PDFs uploaded",
+      "summaryFailed_one": "{{count}} couldn't be uploaded",
+      "summaryFailed_other": "{{count}} couldn't be uploaded",
+      "summarySkipped_one": "{{count}} skipped",
+      "summarySkipped_other": "{{count}} skipped",
+      "reviewFailed_one": "Retry the failed one",
+      "reviewFailed_other": "Retry the {{count}} failed"
     }
   },
   "performance": {

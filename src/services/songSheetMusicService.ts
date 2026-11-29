@@ -259,21 +259,26 @@ export interface SongSheetMusicSummary {
   count: number;
   /** Instrument values of its PDFs (untagged PDFs add nothing). */
   instruments: Set<string>;
+  /** Names of its PDFs (the import's duplicate check). */
+  names: string[];
 }
 
 export type SheetMusicSummary = Map<string, SongSheetMusicSummary>;
 
 /** Groups `song_id, instrument` rows by song. Pure; songs without PDFs have no entry. */
-export function summarizeSheetMusic(rows: Array<{ song_id: string; instrument?: string | null }>): SheetMusicSummary {
+export function summarizeSheetMusic(
+  rows: Array<{ song_id: string; instrument?: string | null; name?: string | null }>
+): SheetMusicSummary {
   const summary: SheetMusicSummary = new Map();
   for (const row of rows) {
     let entry = summary.get(row.song_id);
     if (!entry) {
-      entry = { count: 0, instruments: new Set() };
+      entry = { count: 0, instruments: new Set(), names: [] };
       summary.set(row.song_id, entry);
     }
     entry.count += 1;
     if (row.instrument) entry.instruments.add(row.instrument);
+    if (row.name) entry.names.push(row.name);
   }
   return summary;
 }
@@ -286,11 +291,11 @@ export function summarizeSheetMusic(rows: Array<{ song_id: string; instrument?: 
 export async function getSheetMusicSummary(bandId: number): Promise<SheetMusicSummary> {
   const { data, error } = await supabase
     .from("song_sheet_music")
-    .select("song_id, instrument, songs!inner(band_id)")
+    .select("song_id, instrument, name, songs!inner(band_id)")
     .eq("songs.band_id", bandId);
 
   if (error) throw error;
-  return summarizeSheetMusic((data ?? []) as Array<{ song_id: string; instrument?: string | null }>);
+  return summarizeSheetMusic((data ?? []) as Array<{ song_id: string; instrument?: string | null; name?: string | null }>);
 }
 
 /**
