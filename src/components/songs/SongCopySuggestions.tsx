@@ -1,0 +1,239 @@
+import { useTranslation } from "react-i18next";
+import styled from "styled-components";
+import { theme } from "../../theme";
+
+/**
+ * Under the new-song form's title: the same song in the user's other bands,
+ * with a Use button, and a warning when this band already has it
+ * (docs/specs/copy-songs-between-bands.md §2.6–§2.8). Presentational: the form
+ * owns the reads and the copy.
+ */
+
+export interface CopySuggestion {
+  id: string;
+  bandName: string;
+  title: string;
+  artist?: string | null;
+  key?: string | null;
+  tempo?: number | null;
+  /** What the full row carries; null until it has loaded. */
+  carries: { lyrics: boolean; chords: boolean } | null;
+}
+
+interface Props {
+  suggestions: CopySuggestion[];
+  /** The suggestion last used, shown as copied. */
+  copiedId: string | null;
+  /** The band the form was filled from, for the hint (stays after edits). */
+  copiedBandName: string | null;
+  /** A song of this band with the same title, if any. */
+  duplicate: { title: string; artist?: string | null } | null;
+  /** The suggestion whose full row is loading after a tap on Use. */
+  loadingId: string | null;
+  disabled: boolean;
+  onUse: (id: string) => void;
+}
+
+const songLabel = (title: string, artist?: string | null) => (artist ? `${title} — ${artist}` : title);
+
+export function SongCopySuggestions({
+  suggestions,
+  copiedId,
+  copiedBandName,
+  duplicate,
+  loadingId,
+  disabled,
+  onUse,
+}: Props) {
+  const { t } = useTranslation();
+  if (!duplicate && suggestions.length === 0 && !copiedBandName) return null;
+
+  return (
+    <Wrapper>
+      {duplicate && (
+        <Duplicate role="status">
+          <i className="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          {t("songs.copy.duplicate", { song: songLabel(duplicate.title, duplicate.artist) })}
+        </Duplicate>
+      )}
+
+      {suggestions.length > 0 && (
+        <Panel aria-label={t("songs.copy.suggestionsTitle")}>
+          <PanelTitle>
+            <i className="bi bi-collection" aria-hidden="true"></i>
+            {t("songs.copy.suggestionsTitle")}
+          </PanelTitle>
+          <List>
+            {suggestions.map((s) => {
+              const meta = [
+                s.key,
+                s.tempo ? t("songs.copy.bpm", { tempo: s.tempo }) : null,
+                s.carries?.lyrics ? t("songs.copy.lyrics") : null,
+                s.carries?.chords ? t("songs.copy.chords") : null,
+              ].filter(Boolean);
+              const copied = s.id === copiedId;
+              return (
+                <Row key={s.id}>
+                  <RowText>
+                    <RowTitle>{songLabel(s.title, s.artist)}</RowTitle>
+                    <RowMeta>
+                      <BandName>{s.bandName}</BandName>
+                      {meta.map((part) => (
+                        <span key={part}> · {part}</span>
+                      ))}
+                    </RowMeta>
+                  </RowText>
+                  {copied ? (
+                    <Copied>
+                      <i className="bi bi-check-circle-fill" aria-hidden="true"></i>
+                      {t("songs.copy.used")}
+                    </Copied>
+                  ) : (
+                    <UseButton
+                      type="button"
+                      onClick={() => onUse(s.id)}
+                      disabled={disabled || loadingId !== null}
+                      aria-label={t("songs.copy.useAria", { song: s.title, band: s.bandName })}
+                    >
+                      {loadingId === s.id && <i className="bi bi-arrow-repeat" aria-hidden="true"></i>}
+                      {t("songs.copy.use")}
+                    </UseButton>
+                  )}
+                </Row>
+              );
+            })}
+          </List>
+        </Panel>
+      )}
+
+      {copiedBandName && (
+        <Hint>
+          <i className="bi bi-info-circle" aria-hidden="true"></i>
+          {t("songs.copy.copiedHint", { band: copiedBandName })}
+        </Hint>
+      )}
+    </Wrapper>
+  );
+}
+
+const Wrapper = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${theme.space[2]};
+`;
+
+const Duplicate = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  color: ${theme.colors.semantic.warning};
+  font-size: ${theme.fontSizes.bodySm};
+`;
+
+const Panel = styled.section`
+  padding: ${theme.space[3]} ${theme.space[4]};
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: ${theme.radius.base};
+`;
+
+const PanelTitle = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  font-size: ${theme.fontSizes.bodySm};
+  font-weight: ${theme.fontWeights.semibold};
+  color: var(--color-text-secondary);
+  margin-bottom: ${theme.space[2]};
+
+  i {
+    color: ${theme.colors.brand.primary};
+  }
+`;
+
+const List = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+`;
+
+const Row = styled.li`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${theme.space[3]};
+  padding: ${theme.space[2]} 0;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+`;
+
+const RowText = styled.div`
+  min-width: 0;
+`;
+
+const RowTitle = styled.div`
+  color: var(--color-text-primary);
+  font-weight: ${theme.fontWeights.medium};
+  overflow-wrap: anywhere;
+`;
+
+const RowMeta = styled.div`
+  color: var(--color-text-tertiary);
+  font-size: ${theme.fontSizes.bodySm};
+`;
+
+const BandName = styled.span`
+  color: var(--color-text-secondary);
+`;
+
+const UseButton = styled.button`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.space[1]};
+  min-height: 36px;
+  padding: ${theme.space[1]} ${theme.space[4]};
+  background: transparent;
+  border: 1px solid ${theme.colors.brand.primary};
+  border-radius: ${theme.radius.base};
+  color: ${theme.colors.brand.primary};
+  font-size: ${theme.fontSizes.bodySm};
+  font-weight: ${theme.fontWeights.semibold};
+  cursor: pointer;
+  transition: all ${theme.transitions.fast} ease;
+
+  &:hover:not(:disabled) {
+    background: ${theme.colors.brand.primary};
+    color: white;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+`;
+
+const Copied = styled.span`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.space[1]};
+  color: ${theme.colors.semantic.success};
+  font-size: ${theme.fontSizes.bodySm};
+`;
+
+const Hint = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: ${theme.space[2]};
+  color: var(--color-text-tertiary);
+  font-size: ${theme.fontSizes.bodySm};
+
+  i {
+    margin-top: 2px;
+  }
+`;

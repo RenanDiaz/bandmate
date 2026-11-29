@@ -345,6 +345,18 @@
     "enterTitleFirst": "Por favor ingresa el título de la canción primero",
     "songNotFound": "Canción no encontrada. Intenta ingresar el nombre del artista o verifica la ortografía.",
     "fetchMetadataError": "Error al obtener metadatos. Por favor intenta de nuevo o ingresa los detalles manualmente.",
+    "copy": {
+      "suggestionsTitle": "En tus otras bandas",
+      "use": "Usar",
+      "useAria": "Llenar el formulario con {{song}} de {{band}}",
+      "used": "Copiada",
+      "lyrics": "letra",
+      "chords": "acordes",
+      "bpm": "{{tempo}} BPM",
+      "copiedHint": "Llenado desde {{band}}. No se copian los tiempos de la letra, las partituras ni la marca de pistas. Revisa los campos antes de guardar.",
+      "duplicate": "Ya está en esta banda: {{song}}",
+      "useError": "No se pudo cargar esa canción. Inténtalo de nuevo."
+    },
     "musicalDetails": "Detalles Musicales",
     "energyHelp": "Nivel de energía de 0.0 (bajo) a 1.0 (alto)",
     "danceabilityHelp": "Bailabilidad de 0.0 (no apta) a 1.0 (muy bailable)",

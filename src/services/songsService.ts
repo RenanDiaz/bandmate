@@ -107,6 +107,27 @@ export async function getSongsByIds(ids: string[]): Promise<Song[]> {
   return data;
 }
 
+/** The columns `getSongsForBands` reads: enough to match a title and show it. */
+export type SongMatchRow = Pick<Song, "id" | "band_id" | "title" | "artist" | "key" | "tempo">;
+
+/**
+ * Light rows of every song of the given bands, in one query (copy from your
+ * other bands, docs/specs/copy-songs-between-bands.md §2.7). RLS returns only
+ * bands the user is in. `[]` without a round-trip for no ids.
+ */
+export async function getSongsForBands(bandIds: number[]): Promise<SongMatchRow[]> {
+  const uniqueIds = [...new Set(bandIds)];
+  if (uniqueIds.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("songs")
+    .select("id, band_id, title, artist, key, tempo")
+    .in("band_id", uniqueIds);
+
+  if (error) throw error;
+  return data || [];
+}
+
 /**
  * `id, updated_at` of the given songs, for the offline update check (spec
  * §6.3). Missing or RLS-hidden ids are simply absent.
@@ -135,6 +156,8 @@ export interface CreateSongInput {
   lyrics?: string;
   chords?: string;
   key?: string;
+  /** The key before a transposition; set when copying a transposed song. */
+  original_key?: string;
   tempo?: number;
   duration?: number;
   time_signature?: number;

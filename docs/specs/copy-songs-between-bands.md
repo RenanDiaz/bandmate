@@ -1,6 +1,6 @@
 # Spec: Copy songs between your bands
 
-> **Status:** draft · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PR 1.1), manual validation pending; Phase 2 not started · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿tiene sentido agregar la propia base de datos como un source
 > de metadata para las canciones?" Answer: only within the bands the user
 > belongs to (see §2.1).
@@ -126,13 +126,13 @@
 
 | Piece | Where |
 |-------|-------|
-| Read of the other bands' songs, light columns (`id, band_id, title, artist, key, tempo`) | `getSongsForBands(bandIds, columns)` in `songsService.ts` (one `.in("band_id")`, `[]` without a round-trip for no ids) |
+| Read of the other bands' songs, light columns (`id, band_id, title, artist, key, tempo`) | `getSongsForBands(bandIds)` in `songsService.ts` (one `.in("band_id")`, `[]` without a round-trip for no ids) → `src/services/__tests__/songsForBands.test.ts` |
 | Full rows of the shown candidates (to show lyrics / chords and to copy) | existing `getSongsByIds(ids)`, called when the candidate set changes |
-| Matcher (pure) | `src/utils/songMatch.ts`: `findSongMatches(title, artist, songs, { limit })`, `SONG_MATCH_THRESHOLD`, reusing `normalizeForMatch` and `diceSimilarity` → `src/utils/__tests__/songMatch.test.ts` |
-| Fields to copy (pure) | `songCopyFields(song): CreateSongInput-shaped` in `src/utils/songCopy.ts` (§2.4, §2.5) → `src/utils/__tests__/songCopy.test.ts` |
+| Matcher (pure) | `src/utils/songMatch.ts`: `findSongMatches(title, artist, songs, { limit })`, `findDuplicateSong`, `SONG_MATCH_THRESHOLD`, reusing `normalizeForMatch` and `diceSimilarity` → `src/utils/__tests__/songMatch.test.ts` |
+| Fields to copy (pure) | `fillFormFromSong(form, song)`, `copiedKeyOf`, `originalKeyToSave` in `src/utils/songCopy.ts` (§2.4–§2.6) → `src/utils/__tests__/songCopy.test.ts` |
 | `original_key` on create | `CreateSongInput.original_key` in `songsService.ts` |
 | Suggestions + duplicate warning (presentational) | `src/components/songs/SongCopySuggestions.tsx` → static render test |
-| Wiring | `NewSongForm.tsx` (loads on expand when `bands.length > 1`; receives the current band's songs from `SongsView` for the duplicate check, no second read) |
+| Wiring | `NewSongForm.tsx` (loads on expand when `bands.length > 1`; receives the current band's songs from `SongsView` for the duplicate check, no second read) → `src/components/__tests__/NewSongFormCopy.test.tsx` |
 | Texts | `songs.copy.*` in `en.json` / `es.json` |
 
 ### Phase 2
