@@ -173,7 +173,13 @@ changes?"). While it shows, `AppNavbar` sets `data-app-nav="bottom"` on
 `<html>`, which gives `--app-bottom-nav` (bar + safe area, else `0px`,
 `src/styles/design-tokens.css`) a value: `App`'s wrapper pads by it and
 toasts and `PwaReloadPrompt` float above it. Anything new fixed to the
-bottom of the screen uses the same variable.
+bottom of the screen uses the same variable. The viewport has
+`viewport-fit=cover` (`index.html`; without it iOS reports every
+`env(safe-area-inset-*)` as 0 and the bar sat under the home indicator), so
+the page runs under the home indicator and, in landscape, the notch: `App`'s
+wrapper pads by the left/right insets (and the bottom one without the bar),
+and a full-screen fixed layer (performance mode, `PickerSheet`, the drawer)
+pads itself by the insets it touches.
 
 **Side navigation** (`src/components/navigation/SideNav.tsx`, Phase 2):
 sticky, full height, `zIndex.sticky`; hidden below `md` (`mdDown`) and in

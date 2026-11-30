@@ -60,7 +60,7 @@ const Bar = styled.nav`
   display: flex;
   align-items: stretch;
   height: calc(${BOTTOM_NAV_HEIGHT} + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   background: var(--color-bg-secondary);
   border-top: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
