@@ -170,27 +170,31 @@ export interface CreateSongInput {
   has_backing_tracks?: boolean;
 }
 
+/**
+ * `undefined` leaves a column untouched (it is dropped from the UPDATE body);
+ * `null` clears it. The edit form sends `null` for an emptied field.
+ */
 export interface UpdateSongInput {
   title?: string;
-  artist?: string;
-  album?: string;
-  album_art?: string;
-  release_date?: string;
-  spotify_url?: string;
-  lyrics?: string;
-  chords?: string;
-  key?: string;
+  artist?: string | null;
+  album?: string | null;
+  album_art?: string | null;
+  release_date?: string | null;
+  spotify_url?: string | null;
+  lyrics?: string | null;
+  chords?: string | null;
+  key?: string | null;
   /** The key before a transposition; null clears it (a copy from an untransposed song). */
   original_key?: string | null;
-  tempo?: number;
-  duration?: number;
-  time_signature?: number;
-  popularity?: number;
-  energy?: number;
-  danceability?: number;
-  tags?: string[];
-  language?: string;
-  country?: string;
+  tempo?: number | null;
+  duration?: number | null;
+  time_signature?: number | null;
+  popularity?: number | null;
+  energy?: number | null;
+  danceability?: number | null;
+  tags?: string[] | null;
+  language?: string | null;
+  country?: string | null;
   has_backing_tracks?: boolean;
   timing_data?: TimingData | null;
   sheet_music_url?: string | null;
