@@ -3,7 +3,7 @@ import { canUserManageEvents } from "./bandMembersService";
 import { getLocalToday } from "../lib/dateUtils";
 import { PermissionError } from "./permissionError";
 import { cancelPastEvent } from "./eventStatusService";
-import { cancelsSilently } from "../utils/eventStatus";
+import { cancelsSilently, toConfirmWindowStart } from "../utils/eventStatus";
 
 export type ShowStatus = "upcoming" | "completed" | "cancelled";
 
@@ -135,6 +135,24 @@ export async function getPastShows(bandId: number): Promise<Show[]> {
     .select("*")
     .eq("band_id", bandId)
     .or(`status.eq.completed,event_date.lt.${today}`)
+    .order("event_date", { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+/**
+ * Open shows dated in the "To confirm" window, `[today − 30 days, today)`,
+ * newest first (event-completion spec, Phase 2).
+ */
+export async function getShowsToConfirm(bandId: number, today: string = getLocalToday()): Promise<Show[]> {
+  const { data, error } = await supabase
+    .from("shows")
+    .select("*")
+    .eq("band_id", bandId)
+    .eq("status", "upcoming")
+    .gte("event_date", toConfirmWindowStart(today))
+    .lt("event_date", today)
     .order("event_date", { ascending: false });
 
   if (error) throw error;

@@ -3,7 +3,7 @@ import { canUserManageEvents } from "./bandMembersService";
 import { getLocalToday } from "../lib/dateUtils";
 import { PermissionError } from "./permissionError";
 import { cancelPastEvent } from "./eventStatusService";
-import { cancelsSilently } from "../utils/eventStatus";
+import { cancelsSilently, toConfirmWindowStart } from "../utils/eventStatus";
 
 export type RehearsalStatus = "scheduled" | "completed" | "cancelled";
 
@@ -147,6 +147,24 @@ export async function getShowRehearsals(showId: string): Promise<Rehearsal[]> {
     .select("*")
     .eq("show_id", showId)
     .order("rehearsal_date", { ascending: true });
+
+  if (error) throw error;
+  return data || [];
+}
+
+/**
+ * Open rehearsals dated in the "To confirm" window, `[today − 30 days,
+ * today)`, newest first (event-completion spec, Phase 2).
+ */
+export async function getRehearsalsToConfirm(bandId: number, today: string = getLocalToday()): Promise<Rehearsal[]> {
+  const { data, error } = await supabase
+    .from("rehearsals")
+    .select("*")
+    .eq("band_id", bandId)
+    .eq("status", "scheduled")
+    .gte("rehearsal_date", toConfirmWindowStart(today))
+    .lt("rehearsal_date", today)
+    .order("rehearsal_date", { ascending: false });
 
   if (error) throw error;
   return data || [];

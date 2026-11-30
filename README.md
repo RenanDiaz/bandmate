@@ -49,7 +49,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 **Shows & rehearsals**
 - Show scheduling with venue, soundcheck and linked setlist; list and calendar views
 - Rehearsal scheduling linked to shows and setlists
-- Close an event in one tap from its day on: Mark completed or Cancel on its card or page, "To confirm" on past events nobody closed, Reopen to undo; cancelling an event that already passed ("it didn't happen") sends the band no notification
+- Close an event in one tap from its day on: Mark completed or Cancel on its card or page, "To confirm" on past events nobody closed, Reopen to undo; cancelling an event that already passed ("it didn't happen") sends the band no notification; the dashboard lists the band's past events nobody closed (last 30 days) with "Yes, it happened" / "It didn't happen"
 - Venue and rehearsal-place suggestions: the places the band already used appear while you type, and picking a venue fills its address
 - Personal agenda across your bands on the dashboard
 - Push notifications: get notified when someone in your band adds a show, a rehearsal or a setlist, or moves or cancels a show or rehearsal (several edits in a row send one notice), and when you are invited to a band; on per device, mute per band, one tap opens it in the right band (iPhone/iPad: installed app only)
@@ -229,7 +229,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
 - [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (implemented): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard
-- [docs/specs/event-completion.md](docs/specs/event-completion.md) — spec (Phase 1 implemented, validation pending): closing shows and rehearsals (one-tap complete / cancel after the event, "To confirm" card on the dashboard)
+- [docs/specs/event-completion.md](docs/specs/event-completion.md) — spec (implemented, validation pending): closing shows and rehearsals (one-tap complete / cancel after the event, "To confirm" card on the dashboard)
 - [docs/specs/band-push-notifications.md](docs/specs/band-push-notifications.md) — spec (implemented and validated): band push notifications for new shows, rehearsals and setlists, moved / cancelled shows and rehearsals, and band invitations
 - [migrations/README.md](migrations/README.md) — migrations
 

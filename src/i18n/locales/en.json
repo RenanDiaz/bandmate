@@ -143,7 +143,15 @@
     "inWeekAndDays_other": "In 1 week and {{days}} days",
     "inWeeksAndDays_one": "In {{weeks}} weeks and {{days}} day",
     "inWeeksAndDays_other": "In {{weeks}} weeks and {{days}} days",
-    "at": "at"
+    "at": "at",
+    "toConfirmTitle": "To confirm",
+    "toConfirmHint": "These dates have passed. Did they happen?",
+    "toConfirmHappened": "Yes, it happened",
+    "toConfirmDidntHappen": "It didn't happen",
+    "toConfirmMarkedCompleted": "“{{name}}” marked as completed",
+    "toConfirmMarkedCancelled": "“{{name}}” marked as not happened",
+    "toConfirmError": "Could not save. Please try again.",
+    "toConfirmShowAll": "Show all ({{count}})"
   },
   "landing": {
     "badge": "Free while in beta",
