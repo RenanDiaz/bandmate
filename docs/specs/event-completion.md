@@ -1,6 +1,6 @@
 # Spec: Closing shows and rehearsals
 
-> **Status:** draft · **Created:** 2026-11-30 · **Owner:** Renán Díaz
+> **Status:** approved, not started · **Created:** 2026-11-30 · **Owner:** Renán Díaz
 > **Origin:** "Marcar un ensayo o un show como completados no es intuitivo:
 > me toca ir a Shows o Ensayos, al tab Past o All, y abrir el formulario de
 > edición para cambiarlo ahí."
@@ -192,11 +192,9 @@ i18n, render test.
   nothing today (edit form). If bands rely on push, a `*.restored` event.
 - **Auto-complete** after N days if the card keeps piling up (decision 7).
 
-## 7. Open questions
+## 7. Resolved questions
 
-1. **Window of 30 days** for the card: long enough for a band that rehearses
-   weekly and opens the app every two weeks, short enough that a new member
-   doesn't inherit last year. OK?
-2. **Today's show.** It is closable on its card from the morning (AC1) but
-   only asked about from the next day (AC8). Asking the same night would
-   need the show's end time, which the app doesn't store. Accept?
+1. **Window of 30 days** for the card (2026-11-30, owner: yes).
+2. **Today's show** is closable on its card from the morning (AC1) and only
+   asked about on the dashboard from the next day (AC8); the app stores no
+   end time (2026-11-30, owner: accepted).
