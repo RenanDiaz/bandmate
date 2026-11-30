@@ -41,12 +41,32 @@ export interface UpdateRehearsalInput {
   show_id?: string | null;
   setlist_id?: string | null;
   name?: string;
-  location?: string;
+  /** `null` clears it (`undefined` is dropped from the update). */
+  location?: string | null;
   rehearsal_date?: string;
   start_time?: string;
   end_time?: string;
   notes?: string;
   status?: RehearsalStatus;
+}
+
+/**
+ * Every rehearsal location the band used, most recent first: the history
+ * behind the location suggestions (docs/specs/venue-suggestions.md). Rows
+ * without a location are skipped.
+ */
+export async function getRehearsalLocationHistory(
+  bandId: number,
+): Promise<{ location: string; rehearsal_date: string }[]> {
+  const { data, error } = await supabase
+    .from("rehearsals")
+    .select("location, rehearsal_date")
+    .eq("band_id", bandId)
+    .not("location", "is", null)
+    .order("rehearsal_date", { ascending: false });
+
+  if (error) throw error;
+  return data || [];
 }
 
 /**

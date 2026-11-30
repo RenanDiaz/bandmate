@@ -25,6 +25,8 @@ import type { Setlist } from "../services/setlistsService";
 import type { Show } from "../services/showsService";
 import { isPermissionDenied } from "../services/permissionError";
 import { Select } from "./ui/Select";
+import { PlaceField } from "./PlaceField";
+import { usePlaceSuggestions } from "../hooks/usePlaceSuggestions";
 
 interface Props {
   rehearsal: Rehearsal | null;
@@ -51,6 +53,7 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
   const [setlistId, setSetlistId] = useState("");
   const [status, setStatus] = useState<RehearsalStatus>("scheduled");
   const [notes, setNotes] = useState("");
+  const locationSuggestions = usePlaceSuggestions("rehearsal", bandId, isOpen);
 
   // Load rehearsal data when modal opens
   useEffect(() => {
@@ -79,7 +82,8 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
     try {
       await updateRehearsal(rehearsal.id, {
         name: name.trim() || undefined,
-        location: location.trim() || undefined,
+        // null, not undefined: an emptied field must be cleared.
+        location: location.trim() || null,
         rehearsal_date: rehearsalDate,
         start_time: startTime || undefined,
         end_time: endTime || undefined,
@@ -126,11 +130,12 @@ export const EditRehearsalModal: FC<Props> = ({ rehearsal, isOpen, onClose, onRe
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editLocation">{t('rehearsals.location')}</StyledLabel>
-                <StyledInput
-                  type="text"
+                <PlaceField
                   id="editLocation"
                   value={location}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setLocation(e.target.value)}
+                  onChange={setLocation}
+                  suggestions={locationSuggestions}
+                  onPick={(picked) => setLocation(picked.name)}
                   placeholder={t('rehearsals.placeholders.location')}
                 />
               </FormGroup>
