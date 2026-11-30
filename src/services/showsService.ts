@@ -39,8 +39,9 @@ export interface CreateShowInput {
 
 export interface UpdateShowInput {
   name?: string;
-  venue?: string;
-  venue_address?: string;
+  /** `null` clears it (`undefined` is dropped from the update). */
+  venue?: string | null;
+  venue_address?: string | null;
   event_date?: string;
   event_time?: string;
   doors_time?: string;
@@ -48,6 +49,25 @@ export interface UpdateShowInput {
   setlist_id?: string | null;
   status?: ShowStatus;
   notes?: string;
+}
+
+/**
+ * Every venue the band used, most recent first: the history behind the
+ * venue suggestions (docs/specs/venue-suggestions.md). Rows without a venue
+ * are skipped.
+ */
+export async function getShowVenueHistory(
+  bandId: number,
+): Promise<{ venue: string; venue_address: string | null; event_date: string }[]> {
+  const { data, error } = await supabase
+    .from("shows")
+    .select("venue, venue_address, event_date")
+    .eq("band_id", bandId)
+    .not("venue", "is", null)
+    .order("event_date", { ascending: false });
+
+  if (error) throw error;
+  return data || [];
 }
 
 /**

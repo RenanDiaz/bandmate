@@ -816,6 +816,10 @@
       "dissolved": "El medley se desagrupó: un medley necesita dos canciones"
     }
   },
+  "places": {
+    "suggestions": "Lugares anteriores",
+    "lastUsed": "Última vez: {{date}}"
+  },
   "shows": {
     "title": "Shows",
     "subtitle": "Programa y gestiona tus próximos conciertos y presentaciones",

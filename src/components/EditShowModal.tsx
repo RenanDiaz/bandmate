@@ -23,6 +23,9 @@ import { getBandSetlists } from "../services/setlistsService";
 import type { Setlist } from "../services/setlistsService";
 import { isPermissionDenied } from "../services/permissionError";
 import { Select } from "./ui/Select";
+import { PlaceField } from "./PlaceField";
+import { usePlaceSuggestions } from "../hooks/usePlaceSuggestions";
+import { addressAfterPick, type PlaceSuggestion } from "../utils/placeSuggestions";
 
 interface Props {
   show: Show | null;
@@ -42,6 +45,8 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
   const [name, setName] = useState("");
   const [venue, setVenue] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
+  // The address the last venue pick put in the field (a later pick may replace it).
+  const [addressFromPick, setAddressFromPick] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
   const [eventTime, setEventTime] = useState("");
   const [doorsTime, setDoorsTime] = useState("");
@@ -49,6 +54,16 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
   const [setlistId, setSetlistId] = useState("");
   const [status, setStatus] = useState<ShowStatus>("upcoming");
   const [notes, setNotes] = useState("");
+  const venueSuggestions = usePlaceSuggestions("show", bandId, isOpen);
+
+  const handleVenuePick = (picked: PlaceSuggestion) => {
+    setVenue(picked.name);
+    const address = addressAfterPick(venueAddress, addressFromPick, picked);
+    if (address !== null) {
+      setVenueAddress(address);
+      setAddressFromPick(address);
+    }
+  };
 
   // Load show data when modal opens
   useEffect(() => {
@@ -56,6 +71,7 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
       setName(show.name || "");
       setVenue(show.venue || "");
       setVenueAddress(show.venue_address || "");
+      setAddressFromPick(null);
       setEventDate(show.event_date || "");
       setEventTime(show.event_time || "");
       setDoorsTime(show.doors_time || "");
@@ -77,8 +93,9 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
     try {
       await updateShow(show.id, {
         name: name.trim(),
-        venue: venue.trim() || undefined,
-        venue_address: venueAddress.trim() || undefined,
+        // null, not undefined: an emptied field must be cleared.
+        venue: venue.trim() || null,
+        venue_address: venueAddress.trim() || null,
         event_date: eventDate,
         event_time: eventTime || undefined,
         doors_time: doorsTime || undefined,
@@ -178,11 +195,12 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
             <Col md={6}>
               <FormGroup>
                 <StyledLabel for="editVenue">{t('shows.venueName')}</StyledLabel>
-                <StyledInput
-                  type="text"
+                <PlaceField
                   id="editVenue"
                   value={venue}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setVenue(e.target.value)}
+                  onChange={setVenue}
+                  suggestions={venueSuggestions}
+                  onPick={handleVenuePick}
                   placeholder={t('shows.placeholders.venue')}
                 />
               </FormGroup>
@@ -194,7 +212,10 @@ export const EditShowModal: FC<Props> = ({ show, isOpen, onClose, onReload, band
                   type="text"
                   id="editVenueAddress"
                   value={venueAddress}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setVenueAddress(e.target.value)}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    setVenueAddress(e.target.value);
+                    setAddressFromPick(null);
+                  }}
                   placeholder={t('shows.placeholders.venueAddress')}
                 />
               </FormGroup>

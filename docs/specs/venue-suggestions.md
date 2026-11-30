@@ -1,6 +1,6 @@
 # Spec: Venue and rehearsal-place suggestions
 
-> **Status:** Draft · **Created:** 2026-11-30 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PR 1.1), manual validation pending · **Created:** 2026-11-30 · **Owner:** Renán Díaz
 > **Origin:** request "¿será muy complicado poder reutilizar los venues en la
 > creación de Shows? ¿O los lugares de ensayo en los Rehearsals?".
 > **Scope:** suggest the places a band already used while typing the venue of
@@ -109,6 +109,10 @@ the form and the modal body). Rules:
 - Rows: the name; second line dimmed: address · last date (shows), last date
   (rehearsals), dates formatted like the lists.
 
+**Card overflow.** `NewShowForm` / `NewRehearsalForm` cards had
+`overflow: hidden` for their rounded header and footer, which clipped the
+list; the radius moved to the header and footer.
+
 **Address fill (AC3, AC4).** The show forms keep `addressFromPick: string |
 null`. A pick sets Address when it is empty or equals `addressFromPick`, then
 stores the new value there; typing in Address clears `addressFromPick`.
@@ -149,14 +153,15 @@ DevTools.
 
 ## 5. Open questions
 
-1. **Clearing a venue in Edit show may not persist (pre-existing, to
-   verify).** `EditShowModal` sends `venue: venue.trim() || undefined`, and
+1. **Clearing a venue in Edit show did not persist (pre-existing; fixed in
+   PR 1.1).** `EditShowModal` sent `venue: venue.trim() || undefined`, and
    an `undefined` field is dropped from the update, so emptying Venue or
-   Address (or Location in rehearsals) likely keeps the old value. Not caused
-   by this spec, but AC4 makes clearing an address more common. Recommend
-   fixing it in the same PR (send `null`, widen `UpdateShowInput` /
-   `UpdateRehearsalInput` to `string | null`) if verification confirms it;
-   otherwise a separate bug.
+   Address (or Location in rehearsals) kept the old value. The edit modals
+   now send `null` (`UpdateShowInput` / `UpdateRehearsalInput` take
+   `string | null`). Clearing a place of an upcoming show or rehearsal now
+   reaches the change trigger (`IS DISTINCT FROM`), so members get the
+   "moved" push, as for any other place change. The same bug remains for
+   the optional times, name and notes (out of scope).
 2. **Should rehearsals also suggest a show's venue when the rehearsal is
    linked to that show** (e.g. a rehearsal at the venue before the gig)?
    Recommend no for now (Decision 3); revisit if asked.
@@ -168,3 +173,14 @@ DevTools.
 - Suggestions from the user's other bands (like copy-songs-between-bands).
 - Hiding a suggestion per device.
 - Map / geocoding of addresses.
+
+## Validation notes (2026-11-30)
+
+- Unit / DOM tests: `placeSuggestions.test.ts`, `SuggestionInput.test.tsx`
+  (Escape against a real reactstrap `Modal`), `ShowVenueSuggestions.test.tsx`
+  (the four forms, address fill, `null` clearing, silent failure).
+- Checked in Chromium against a local harness with the services mocked (no
+  Supabase in the build environment): list, filtering, Enter pick, Escape
+  closes the list then the Edit modal, tap pick at 375 px with no horizontal
+  scroll, ellipsis on long names. **Pending:** the real dev server with a
+  band's data, VoiceOver, and AC8 on an iPhone and the iPad.
