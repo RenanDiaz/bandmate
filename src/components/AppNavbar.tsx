@@ -220,6 +220,10 @@ const StyledNavbar = styled(Navbar)<{ $mode: "light" | "dark"; $sideNav: boolean
   background: var(--color-bg-secondary) !important;
   border-bottom: 1px solid var(--color-border);
   padding: ${theme.space[3]} 0;
+  /* viewport-fit=cover (index.html): in the installed iOS app the page starts
+     under the status bar / notch. The header's background fills that strip and
+     its content starts below it; --app-top-nav measures the padding too. */
+  padding-top: calc(${theme.space[3]} + env(safe-area-inset-top, 0px));
   box-shadow: var(--shadow-sm);
   position: sticky;
   top: 0;

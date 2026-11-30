@@ -6,6 +6,7 @@ import { AppMain } from "./AppMain";
 import { AppNavbar } from "./components/AppNavbar";
 import { SideNav } from "./components/navigation/SideNav";
 import styled from "styled-components";
+import { theme } from "./theme";
 import { BandProvider } from "./context/BandContext";
 import { useBandContext } from "./context/useBandContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -47,10 +48,11 @@ const AppContent: FC = () => {
       {/* Logged out: the header everywhere. Signed in: the header and bottom
           bar below md, the side navigation from md (docs/specs/app-navigation.md). */}
       <AppNavbar mode={mode} onToggleMode={toggleMode} />
+      {user && <StatusBarBackdrop aria-hidden="true" />}
 
       <AppBody>
         {user && <SideNav mode={mode} onToggleMode={toggleMode} />}
-        <AppColumn>
+        <AppColumn $sideNav={!!user}>
           <MainContent>
             <AppMain />
           </MainContent>
@@ -98,11 +100,43 @@ const AppBody = styled.div`
 
 /* Pages and footer beside the side navigation; min-width 0 so a wide page
    scrolls inside instead of pushing the navigation off. */
-const AppColumn = styled.div`
+const AppColumn = styled.div<{ $sideNav: boolean }>`
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+
+  /* With the side navigation there is no header to keep the page clear of
+     the installed app's status bar (iPad). */
+  ${(props) =>
+    props.$sideNav &&
+    `
+    @media (min-width: ${theme.breakpoints.md}) {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+  `}
+`;
+
+/* Installed app with the side navigation (iPad): the page scrolls under the
+   status bar, so a strip of the chrome's colour covers it. Zero height in a
+   browser tab (no inset); below md the sticky header does this job. */
+const StatusBarBackdrop = styled.div`
+  display: none;
+
+  @media (min-width: ${theme.breakpoints.md}) {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--color-bg-secondary);
+    z-index: ${theme.zIndex.sticky};
+  }
+
+  @media print {
+    display: none;
+  }
 `;
 
 const MainContent = styled.main`

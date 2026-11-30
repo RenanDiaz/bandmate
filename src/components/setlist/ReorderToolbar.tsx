@@ -62,7 +62,7 @@ export const ReorderToolbar: FC<ReorderToolbarProps> = ({
 const Toolbar = styled.div`
   position: sticky;
   /* Below the sticky header (its measured height, design-tokens.css). */
-  top: calc(var(--app-top-nav, 0px) + ${theme.space[2]});
+  top: calc(var(--app-top-chrome) + ${theme.space[2]});
   z-index: ${theme.zIndex.dropdown};
   background: var(--color-bg-secondary);
   border: 1px solid ${theme.colors.brand.primary};
