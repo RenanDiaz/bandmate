@@ -493,7 +493,10 @@ through `notificationSettingsStore`, rendered by `NotificationSettingsHost`
 in `App` (a modal inside the drawer would unmount with it). Your name shows
 only for an email-and-password account in `session` and online (Google sets
 the others' name), the same way: `accountNameStore` + `AccountNameHost`. The
-header shows the account's name above the email. About (`/about`) shows in `session` and `offline-cached`. Never render a floating menu inside the drawer:
+header shows the account's name above the email. The avatar (trigger and
+drawer header) is the Google photo (`avatarUrl`, `referrerPolicy="no-referrer"`,
+like the member list), else the initials; a photo that fails to load (offline:
+Google's host isn't cached) falls back to the initials. About (`/about`) shows in `session` and `offline-cached`. Never render a floating menu inside the drawer:
 anchored to its last row it opens below the viewport. Tests:
 `src/__tests__/AuthButton.test.tsx`, header: `src/components/__tests__/AppNavbar.test.tsx`.
 
