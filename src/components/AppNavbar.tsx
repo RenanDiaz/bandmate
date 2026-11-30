@@ -31,7 +31,7 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
   const closeDrawer = () => setDrawer(null);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const location = useLocation();
-  const { selectedBand, user, setShowBandSelector } = useBandContext();
+  const { selectedBand, user, isCheckingAuth, setShowBandSelector } = useBandContext();
   const navigate = useNavigate();
 
   const toggleNavbar = () => setDrawer((open) => (open ? null : "menu"));
@@ -70,7 +70,10 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
 
   return (
     <>
-      <StyledNavbar expand="lg" $mode={mode}>
+      {/* While auth resolves (≤ 750 ms with a last-user) the header stays
+          hidden from md up: a signed-in user would otherwise see it flash
+          before the side navigation. Logged out, it shows once auth answers. */}
+      <StyledNavbar expand="lg" $mode={mode} $sideNav={!!user || isCheckingAuth}>
         <NavbarContainer ref={containerRef}>
           <NavBrandContainer>
             <DesktopLogo to="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
@@ -213,7 +216,7 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
 
 // Styled Components
 
-const StyledNavbar = styled(Navbar)<{ $mode: "light" | "dark" }>`
+const StyledNavbar = styled(Navbar)<{ $mode: "light" | "dark"; $sideNav: boolean }>`
   background: var(--color-bg-secondary) !important;
   border-bottom: 1px solid var(--color-border);
   padding: ${theme.space[3]} 0;
@@ -227,6 +230,16 @@ const StyledNavbar = styled(Navbar)<{ $mode: "light" | "dark" }>`
   @media print {
     display: none !important;
   }
+
+  /* Signed in, from md up the side navigation replaces the header; its
+     measured height (--app-top-nav) drops to 0 with it. */
+  ${(props) =>
+    props.$sideNav &&
+    `
+    @media (min-width: ${theme.breakpoints.md}) {
+      display: none !important;
+    }
+  `}
 `;
 
 const NavbarContainer = styled.div`

@@ -1,7 +1,7 @@
 # Spec: Side and bottom navigation
 
-> **Status:** Phase 1 implemented (PR 1.1), manual validation pending;
-> Phase 2 in progress (PR 2.1 implemented, PR 2.2 not started) · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** implemented (Phases 1–2, PRs 1.1, 2.1, 2.2); device
+> validation pending (AC4–AC6 on an iPhone, AC13 on iPads) · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿Cómo verías mover el navbar a un menú lateral a la
 > izquierda? … ¿Cómo quedaría en mobile? … ¿Cómo quedaría para el iPad, sobre
 > todo en portrait?"
@@ -52,6 +52,25 @@
      nothing changes without a side navigation (checked at 991, 992 and
      1280); whether ≈ 950 px of content (iPad Pro 13" portrait with the
      rail) deserves two columns is decided in PR 2.2, where it can be seen.
+- **2026-11-30 — PR 2.2, choices made while implementing.**
+  1. *Editor threshold: 940 px of page width.* With the rail, a 1024 px
+     window leaves 944 px: two 448 px columns fit with nothing overflowing,
+     so laptops at 1024 and 13" iPads in portrait (1024–1032) keep the
+     picker beside the setlist. `useInputCapabilities(element, minWidth)`
+     takes the threshold; the viewport fallback stays `lg`.
+  2. *The header hides while auth resolves* (from `md` up), not only with
+     a user: otherwise a signed-in user saw it for up to 750 ms before the
+     side navigation. Logged out, it appears once auth answers (a local
+     read without `last-user`).
+  3. *Rail account button = the avatar alone* (`compact` + `placement
+     "above"` drops the chevron): avatar + chevron was 74 px in a 64 px
+     column.
+  4. *Only the links scroll.* The sidebar itself has no `overflow`, so the
+     band switcher (beside) and the account menu (above) aren't clipped.
+  5. *`SideNav` shows by default and hides below `md`* (a `max-width`
+     query), so jsdom, which ignores media queries, renders it for tests.
+  6. *No band settings button* in the side navigation, same as the old
+     desktop header; the band switcher's gear and the dashboard reach it.
 
 This is a design, not code. Signatures are the contract; no bodies here.
 It replaces the signed-in layout of [app-header.md](app-header.md) (one-line

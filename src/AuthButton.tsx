@@ -49,9 +49,15 @@ interface AuthButtonProps {
   onAction?: () => void;
   /** Desktop header: avatar + chevron only; the email stays in the open menu. */
   compact?: boolean;
+  /**
+   * Where the dropdown opens: `below` (header, default) or `above`, anchored
+   * at the left (the side navigation's bottom: the trigger takes the full
+   * width when expanded, and shows the avatar alone when `compact`).
+   */
+  placement?: "below" | "above";
 }
 
-export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction, compact = false }) => {
+export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction, compact = false, placement = "below" }) => {
   const { t, i18n } = useTranslation();
   // The context's user, not a second getSession(): offline that call can take
   // ≈25 s, and the navbar must agree with the rest of the app (spec §7.1).
@@ -317,9 +323,10 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
   }
 
   return (
-    <UserMenuContainer ref={menuRef}>
+    <UserMenuContainer ref={menuRef} $block={placement === "above" && !compact}>
       <UserButton
         $compact={compact}
+        $block={placement === "above" && !compact}
         onClick={() => setShowUserMenu(!showUserMenu)}
         disabled={loading}
         aria-label={t('auth.userMenu')}
@@ -328,11 +335,12 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
       >
         {avatar}
         {!compact && <UserEmail>{userLabel}</UserEmail>}
-        <i className={`bi bi-chevron-${showUserMenu ? 'up' : 'down'}`}></i>
+        {/* The side navigation's rail (compact, above) has room for the avatar only. */}
+        {!(compact && placement === "above") && <i className={`bi bi-chevron-${showUserMenu ? 'up' : 'down'}`}></i>}
       </UserButton>
 
       {showUserMenu && (
-        <UserDropdown role="menu">
+        <UserDropdown role="menu" $placement={placement}>
           <UserInfo>{accountInfo}</UserInfo>
           <MenuDivider />
           {items}
@@ -407,11 +415,12 @@ const SignInButton = styled.button<{ $inline: boolean }>`
         `}
 `;
 
-const UserMenuContainer = styled.div`
+const UserMenuContainer = styled.div<{ $block: boolean }>`
   position: relative;
+  ${(props) => props.$block && "width: 100%;"}
 `;
 
-const UserButton = styled.button<{ $compact: boolean }>`
+const UserButton = styled.button<{ $compact: boolean; $block: boolean }>`
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
@@ -424,6 +433,7 @@ const UserButton = styled.button<{ $compact: boolean }>`
   align-items: center;
   gap: ${theme.space[2]};
   min-width: ${(props) => (props.$compact ? "0" : "120px")};
+  ${(props) => props.$block && "width: 100%;"}
 
   &:hover:not(:disabled) {
     border-color: ${theme.colors.brand.primary};
@@ -480,10 +490,12 @@ const UserEmail = styled.span`
   text-align: left;
 `;
 
-const UserDropdown = styled.div`
+const UserDropdown = styled.div<{ $placement: "below" | "above" }>`
   position: absolute;
-  top: calc(100% + ${theme.space[2]});
-  right: 0;
+  ${(props) =>
+    props.$placement === "above"
+      ? `bottom: calc(100% + ${theme.space[2]}); left: 0;`
+      : `top: calc(100% + ${theme.space[2]}); right: 0;`}
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: ${theme.radius.md};

@@ -22,6 +22,8 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onManageBands: () => void;
+  /** Desktop dropdown under the trigger (header, default) or beside it (side navigation). */
+  placement?: "below" | "beside";
 }
 
 type ConfirmState = {
@@ -43,7 +45,7 @@ const useIsMobile = () => {
   return isMobile;
 };
 
-export const BandSwitcher: FC<Props> = ({ isOpen, onClose, onManageBands }) => {
+export const BandSwitcher: FC<Props> = ({ isOpen, onClose, onManageBands, placement = "below" }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -306,7 +308,7 @@ export const BandSwitcher: FC<Props> = ({ isOpen, onClose, onManageBands }) => {
   if (!isMobile) {
     return (
       <>
-        <DropdownContainer ref={dropdownRef}>
+        <DropdownContainer ref={dropdownRef} $placement={placement}>
           {content}
         </DropdownContainer>
         {confirmModal}
@@ -361,11 +363,12 @@ const dropdownIn = keyframes`
 
 // --- Desktop Dropdown Styles ---
 
-const DropdownContainer = styled.div`
+const DropdownContainer = styled.div<{ $placement: "below" | "beside" }>`
   position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: ${theme.space[2]};
+  ${(props) =>
+    props.$placement === "beside"
+      ? `top: 0; left: 100%; margin-left: ${theme.space[3]};`
+      : `top: 100%; left: 0; margin-top: ${theme.space[2]};`}
   width: 320px;
   max-height: 480px;
   overflow-y: auto;

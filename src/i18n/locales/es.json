@@ -56,7 +56,9 @@
     "lightMode": "Modo Claro",
     "darkMode": "Modo Oscuro",
     "main": "Navegación principal",
-    "more": "Más"
+    "more": "Más",
+    "collapseSidebar": "Contraer menú",
+    "expandSidebar": "Expandir menú"
   },
   "bandSwitcher": {
     "myBands": "Mis Bandas",

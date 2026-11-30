@@ -56,7 +56,9 @@
     "lightMode": "Light Mode",
     "darkMode": "Dark Mode",
     "main": "Main navigation",
-    "more": "More"
+    "more": "More",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "bandSwitcher": {
     "myBands": "My Bands",

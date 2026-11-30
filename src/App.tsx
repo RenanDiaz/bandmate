@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Footer from "./components/Footer";
 import { AppMain } from "./AppMain";
 import { AppNavbar } from "./components/AppNavbar";
+import { SideNav } from "./components/navigation/SideNav";
 import styled from "styled-components";
 import { BandProvider } from "./context/BandContext";
 import { useBandContext } from "./context/useBandContext";
@@ -43,16 +44,23 @@ const AppContent: FC = () => {
 
   return (
     <AppWrapper>
+      {/* Logged out: the header everywhere. Signed in: the header and bottom
+          bar below md, the side navigation from md (docs/specs/app-navigation.md). */}
       <AppNavbar mode={mode} onToggleMode={toggleMode} />
 
-      <MainContent>
-        <AppMain />
-      </MainContent>
-      {/* Show footer only on About page, Privacy, Terms, or Home when not logged in */}
-      {(location.pathname === "/about" ||
-        location.pathname === "/privacy" ||
-        location.pathname === "/terms" ||
-        (location.pathname === "/" && !user)) && <Footer />}
+      <AppBody>
+        {user && <SideNav mode={mode} onToggleMode={toggleMode} />}
+        <AppColumn>
+          <MainContent>
+            <AppMain />
+          </MainContent>
+          {/* Show footer only on About page, Privacy, Terms, or Home when not logged in */}
+          {(location.pathname === "/about" ||
+            location.pathname === "/privacy" ||
+            location.pathname === "/terms" ||
+            (location.pathname === "/" && !user)) && <Footer />}
+        </AppColumn>
+      </AppBody>
     </AppWrapper>
   );
 };
@@ -76,6 +84,21 @@ const AppWrapper = styled.div`
   flex-direction: column;
   /* The phone bottom bar is fixed: the last row (and the footer) scroll clear of it. */
   padding-bottom: var(--app-bottom-nav, 0px);
+`;
+
+const AppBody = styled.div`
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+`;
+
+/* Pages and footer beside the side navigation; min-width 0 so a wide page
+   scrolls inside instead of pushing the navigation off. */
+const AppColumn = styled.div`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 `;
 
 const MainContent = styled.main`
