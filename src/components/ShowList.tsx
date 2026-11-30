@@ -16,6 +16,7 @@ import {
 import { ConfirmModal } from "./ConfirmModal";
 import { useToast } from "../context/useToast";
 import { isPermissionDenied } from "../services/permissionError";
+import { isClosable, isOpenStatus, isToConfirm } from "../utils/eventStatus";
 
 type ConfirmState = { title: string; message: string; confirmLabel: string; action: () => Promise<void> };
 
@@ -51,6 +52,7 @@ const formatTime = (timeString: string): string => {
 const getStatusColor = (status: string, eventDate: string) => {
   const today = getLocalToday();
   if (status === "cancelled") return theme.colors.semantic.error;
+  if (isToConfirm(status, eventDate, today)) return theme.colors.semantic.warning;
   if (status === "completed" || eventDate < today) return 'var(--color-text-tertiary)';
   if (isToday(eventDate)) return theme.colors.semantic.success;
   return theme.colors.brand.primary;
@@ -75,12 +77,15 @@ const ShowCardItem: FC<{
   const isCancelled = show.status === "cancelled";
   const isCompleted = show.status === "completed";
   const isShowToday = isToday(show.event_date) && !isCancelled && !isCompleted;
-  const canChangeStatus = !isCancelled && !isCompleted;
+  const canCancel = isOpenStatus(show.status);
+  const canComplete = isClosable(show.status, show.event_date, today);
+  const toConfirm = isToConfirm(show.status, show.event_date, today);
   const isUpcoming = !isPast && !isCancelled && show.status === "upcoming";
 
   const getStatusLabel = () => {
     if (show.status === "cancelled") return t('shows.statusCancelled');
     if (show.status === "completed") return t('shows.statusCompleted');
+    if (toConfirm) return t('shows.statusToConfirm');
     if (show.event_date < today) return t('shows.past');
     if (isShowToday) return t('shows.happeningNow');
     return t('shows.statusUpcoming');
@@ -113,7 +118,7 @@ const ShowCardItem: FC<{
   };
 
   return (
-    <ShowCard $isPast={isPast} $isCancelled={isCancelled} $isToday={isShowToday} onClick={() => onView(show.id)} $clickable>
+    <ShowCard $isPast={isPast && !toConfirm} $isCancelled={isCancelled} $isToday={isShowToday} onClick={() => onView(show.id)} $clickable>
       <ShowHeader>
         <DateBadge $isPast={isPast} $isCancelled={isCancelled}>
           <DateDay>
@@ -174,18 +179,20 @@ const ShowCardItem: FC<{
             >
               <i className="bi bi-pencil"></i>
             </ActionButton>
-            {canChangeStatus && (
+            {canComplete && (
+              <ActionButton
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMarkCompleted(show);
+                }}
+                title={t('shows.markCompleted')}
+                $variant="complete"
+              >
+                <i className="bi bi-check-circle"></i>
+              </ActionButton>
+            )}
+            {canCancel && (
               <>
-                <ActionButton
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMarkCompleted(show);
-                  }}
-                  title={t('shows.markCompleted')}
-                  $variant="complete"
-                >
-                  <i className="bi bi-check-circle"></i>
-                </ActionButton>
                 <ActionButton
                   onClick={(e) => {
                     e.stopPropagation();
@@ -235,14 +242,16 @@ const ShowCardItem: FC<{
                 }}>
                   <i className="bi bi-pencil me-2"></i> {t('common.edit')}
                 </DropdownItem>
-                {canChangeStatus && (
+                {canComplete && (
+                  <DropdownItem onClick={(e) => {
+                    e.stopPropagation();
+                    onMarkCompleted(show);
+                  }}>
+                    <i className="bi bi-check-circle me-2 text-success"></i> {t('shows.markCompletedAction')}
+                  </DropdownItem>
+                )}
+                {canCancel && (
                   <>
-                    <DropdownItem onClick={(e) => {
-                      e.stopPropagation();
-                      onMarkCompleted(show);
-                    }}>
-                      <i className="bi bi-check-circle me-2 text-success"></i> {t('shows.markCompletedAction')}
-                    </DropdownItem>
                     <DropdownItem onClick={(e) => {
                       e.stopPropagation();
                       onMarkCancelled(show);
@@ -324,7 +333,7 @@ export const ShowList: FC<Props> = ({ shows, onEdit, onDelete, onReload, canEdit
       confirmLabel: t('shows.cancelShow'),
       action: async () => {
         try {
-          await markShowCancelled(show.id);
+          await markShowCancelled(show);
           onReload();
         } catch (error) {
           console.error("Failed to cancel show:", error);

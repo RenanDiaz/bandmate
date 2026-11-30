@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../theme";
 import type { Rehearsal } from "../services/rehearsalsService";
+import { getLocalToday } from "../lib/dateUtils";
+import { isClosable, isOpenStatus, isToConfirm } from "../utils/eventStatus";
 
 interface Props {
   rehearsals: Rehearsal[];
@@ -51,6 +53,7 @@ export const RehearsalList: FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const today = getLocalToday();
 
   if (rehearsals.length === 0) {
     return (
@@ -82,6 +85,9 @@ export const RehearsalList: FC<Props> = ({
         const countdown = getDaysUntil(rehearsal.rehearsal_date);
         const isUpcoming = rehearsal.status === "scheduled" && !countdown.isPast;
         const isCancelled = rehearsal.status === "cancelled";
+        const canComplete = isClosable(rehearsal.status, rehearsal.rehearsal_date, today);
+        const canCancel = isOpenStatus(rehearsal.status);
+        const toConfirm = isToConfirm(rehearsal.status, rehearsal.rehearsal_date, today);
 
         return (
           <RehearsalCard
@@ -129,11 +135,13 @@ export const RehearsalList: FC<Props> = ({
             </CardHeader>
 
             <CardFooter>
-              <StatusBadge $status={rehearsal.status} $isPast={countdown.isPast}>
+              <StatusBadge $status={rehearsal.status} $isPast={countdown.isPast} $toConfirm={toConfirm}>
                 {isCancelled
                   ? t('rehearsals.statusCancelled')
                   : rehearsal.status === "completed"
                   ? t('rehearsals.statusCompleted')
+                  : toConfirm
+                  ? t('rehearsals.statusToConfirm')
                   : countdown.isPast
                   ? t('rehearsals.past')
                   : t('rehearsals.statusScheduled')}
@@ -141,15 +149,17 @@ export const RehearsalList: FC<Props> = ({
 
               {canEdit && (
                 <CardActions onClick={(e) => e.stopPropagation()}>
-                  {isUpcoming && (
+                  {canComplete && (
+                    <ActionButton
+                      onClick={() => onMarkCompleted(rehearsal)}
+                      title={t('rehearsals.markCompleted')}
+                      $variant="success"
+                    >
+                      <i className="bi bi-check-circle"></i>
+                    </ActionButton>
+                  )}
+                  {canCancel && (
                     <>
-                      <ActionButton
-                        onClick={() => onMarkCompleted(rehearsal)}
-                        title={t('rehearsals.markCompleted')}
-                        $variant="success"
-                      >
-                        <i className="bi bi-check-circle"></i>
-                      </ActionButton>
                       <ActionButton
                         onClick={() => onMarkCancelled(rehearsal)}
                         title={t('rehearsals.cancelRehearsal')}
@@ -317,7 +327,7 @@ const CardFooter = styled.div`
   border-top: 1px solid var(--color-border);
 `;
 
-const StatusBadge = styled.span<{ $status: string; $isPast: boolean }>`
+const StatusBadge = styled.span<{ $status: string; $isPast: boolean; $toConfirm: boolean }>`
   display: inline-flex;
   padding: ${theme.space[1]} ${theme.space[2]};
   border-radius: ${theme.radius.sm};
@@ -328,12 +338,16 @@ const StatusBadge = styled.span<{ $status: string; $isPast: boolean }>`
   background: ${(props) =>
     props.$status === "cancelled"
       ? theme.colors.semantic.errorBgDark
+      : props.$toConfirm
+      ? theme.colors.semantic.warningBgDark
       : props.$status === "completed" || props.$isPast
       ? "var(--color-bg-tertiary)"
       : theme.colors.semantic.successBgDark};
   color: ${(props) =>
     props.$status === "cancelled"
       ? theme.colors.semantic.error
+      : props.$toConfirm
+      ? theme.colors.semantic.warning
       : props.$status === "completed" || props.$isPast
       ? "var(--color-text-tertiary)"
       : theme.colors.semantic.success};

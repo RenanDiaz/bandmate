@@ -49,6 +49,7 @@ docs/
 - [specs/app-header.md](specs/app-header.md) — lighter app header: About out of the nav (footer + user menu), one link list, desktop from `lg`, compact user button (one phase, one PR; implemented and validated)
 - [specs/app-navigation.md](specs/app-navigation.md) — side and bottom navigation: bottom tab bar on phones, labelled rail from 768 px (iPad portrait), collapsible sidebar from 1280 px (two phases, three PRs; implemented, device validation pending)
 - [specs/my-upcoming-events.md](specs/my-upcoming-events.md) — my upcoming events: shows and rehearsals of every band on the dashboard, one tap opens the event in its band (one phase, four PRs; implemented; validated except AC6 as guest, AC8 and AC9)
+- [specs/event-completion.md](specs/event-completion.md) — closing shows and rehearsals: mark completed / cancel from the event's day on, "To confirm" badge, no push for "it didn't happen", a "To confirm" card on the dashboard (two phases, two PRs; Phase 1 implemented, manual validation pending)
 
 ## Notifications (2026-09-27)
 - [specs/band-push-notifications.md](specs/band-push-notifications.md) — push notifications when another member adds a show, rehearsal or setlist; moved/cancelled in Phase 2, invitations in Phase 3, flag removal in Phase 4 (four phases, five PRs; implemented and validated, all four phases)

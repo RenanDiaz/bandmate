@@ -118,7 +118,7 @@ const RehearsalsView: FC<Props> = ({ user, selectedBand }) => {
       confirmLabel: t('rehearsals.cancelRehearsal'),
       action: async () => {
         try {
-          await markRehearsalCancelled(rehearsal.id);
+          await markRehearsalCancelled(rehearsal);
           loadRehearsals();
         } catch (error) {
           console.error("Failed to cancel rehearsal:", error);

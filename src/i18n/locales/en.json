@@ -899,7 +899,9 @@
     "happeningNow": "Happening Now",
     "viewShow": "View Show",
     "todayCount": "Today",
-    "addToCalendar": "Add to Calendar"
+    "addToCalendar": "Add to Calendar",
+    "statusToConfirm": "To confirm",
+    "reopen": "Reopen"
   },
   "calendar": {
     "title": "Sync with your calendar",
@@ -1001,7 +1003,9 @@
       "location": "e.g., John's Garage, Studio B",
       "notes": "What to focus on, songs to practice, etc."
     },
-    "addToCalendar": "Add to Calendar"
+    "addToCalendar": "Add to Calendar",
+    "statusToConfirm": "To confirm",
+    "reopen": "Reopen"
   },
   "bands": {
     "title": "Bands",
