@@ -304,3 +304,14 @@ describe("AuthButton placement above (app-navigation AC11)", () => {
     expect(trigger.querySelector(".bi-chevron-down")).not.toBeNull();
   });
 });
+
+describe("AuthButton hideShortcuts (the sidebar shows them itself)", () => {
+  it("keeps only the account in the menu: who, Your name, Sign out", async () => {
+    renderApp(<AuthButton placement="above" hideShortcuts />, { ctx: signedIn });
+    await userEvent.click(screen.getByRole("button", { name: "User menu" }));
+    const menu = screen.getByRole("menu");
+    expect(menu.textContent).toContain("ana@example.com");
+    const labels = Array.from(menu.querySelectorAll("button, a"), (el) => el.textContent?.trim());
+    expect(labels).toEqual(["Your name", "Sign out"]);
+  });
+});

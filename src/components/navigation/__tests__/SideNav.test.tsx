@@ -24,10 +24,13 @@ const signedIn = bandContext({
   bands: [BAND],
 });
 
-/** matchMedia answering `wide` for the sidebar's (min-width: 1280px) query. */
-function setScreen(wide: boolean) {
+/**
+ * matchMedia answering `wide` for the sidebar's (min-width: 1280px) query and
+ * `tall` for the account section's (min-height: 800px).
+ */
+function setScreen(wide: boolean, tall = false) {
   window.matchMedia = ((query: string) => ({
-    matches: wide && query.includes("1280px"),
+    matches: (wide && query.includes("1280px")) || (tall && query.includes("min-height: 800px")),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -101,5 +104,42 @@ describe("SideNav (app-navigation AC10)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "User menu" }));
     expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("wide and tall: the account section shows above the account button, and the menu drops its rows", async () => {
+    setScreen(true, true);
+    renderSideNav();
+
+    const section = screen.getByRole("group", { name: "Account" });
+    const rows = Array.from(section.querySelectorAll("button, a"), (el) => el.textContent?.trim());
+    expect(rows).toEqual(["Offline setlists", "Notifications", "EN", "ES", "Light Mode", "About", "Check for updates"]);
+    expect(within(section).getByRole("link", { name: "Offline setlists" }).getAttribute("href")).toBe("/offline");
+    // The theme toggle moved into the section: only one left.
+    expect(screen.getAllByRole("button", { name: /Light Mode/ })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "User menu" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByText("Check for updates")).toBeNull();
+    expect(within(menu).getByText("Sign out")).toBeTruthy();
+  });
+
+  it("no account section when short, in the rail, or collapsed", async () => {
+    setScreen(true, false);
+    const { unmount } = renderSideNav();
+    expect(screen.queryByTestId("account-shortcuts")).toBeNull();
+    unmount();
+
+    setScreen(false, true);
+    const rail = renderSideNav();
+    expect(screen.queryByTestId("account-shortcuts")).toBeNull();
+    rail.unmount();
+
+    setScreen(true, true);
+    renderSideNav();
+    await userEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.queryByTestId("account-shortcuts")).toBeNull();
+    // Back in the menu.
+    await userEvent.click(screen.getByRole("button", { name: "User menu" }));
+    expect(within(screen.getByRole("menu")).getByText("Check for updates")).toBeTruthy();
   });
 });

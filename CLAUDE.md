@@ -64,7 +64,7 @@ app would not start offline). If it fires, look at `globPatterns`,
 src/
 ├── components/        # React components (views, modals, forms); AppNavbar = the header, navigation/BottomNav = the phone tab bar, navigation/SideNav = the rail / sidebar (see "Header")
 ├── context/           # React Context: BandContext (global state), ToastContext (notifications; context + types in `toast.ts`, value stable so `useToast()` is safe in effect deps), offlineAuthController (auth modes), offlineDownloadController (running offline download + results)
-├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches, useMediaQuery)
+├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches, useMediaQuery, useAccountActions)
 ├── i18n/              # i18next setup + locales/{en,es}.json
 ├── lib/               # Utilities (analytics, supabaseClient, authSession, networkErrors, backingTrackEngine, offlineStore, offlineDownloadUi, platform, pwaUpdates, pushSupport, wakeLock, performPosition, sidebarPreference, showClock, isoCodes, pdfWorker, BandStorage, siteConfig, transposition, dates, calendar export)
 ├── services/          # Supabase + external API data access layer
@@ -192,6 +192,14 @@ sidebar"), collapsible to the rail per device (`bandmate_sidebar_collapsed`,
 leaves it). Only the links scroll: the band switcher (`BandSwitcher
 placement="beside"`) and the account menu (`AuthButton placement="above"`)
 must stay outside any scroll container or their popovers get clipped.
+Expanded and at least 800 px tall (`ACCOUNT_SECTION_MIN_HEIGHT`), the
+sidebar shows the user menu's everyday rows as an **account section** above
+the account button (`AccountShortcuts`, same folder: offline setlists,
+notifications, language, theme, About, check for updates; smaller and
+dimmer than the links) and passes `hideShortcuts` to `AuthButton`, whose
+menu then keeps who is signed in, Your name and Sign out (never one click
+away: it wipes the offline copies). Language and the update check live in
+`useAccountActions` (`src/hooks/`), shared by both.
 Phone-only max-width queries
 use `theme.breakpoints.mdDown` (767.98 px), like `lgDown`.
 The top header's height is `--app-top-nav`, **measured** by `AppNavbar`

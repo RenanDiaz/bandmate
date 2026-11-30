@@ -58,7 +58,8 @@
     "main": "Main navigation",
     "more": "More",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "account": "Account"
   },
   "bandSwitcher": {
     "myBands": "My Bands",
