@@ -1870,6 +1870,9 @@ const PerformanceContainer = styled.div`
   display: flex;
   flex-direction: column;
   z-index: ${theme.zIndex.modal};
+  /* Clear of the notch and the home indicator (viewport-fit=cover). */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
 `;
 
 const TopBar = styled.div`

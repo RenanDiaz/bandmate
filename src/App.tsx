@@ -82,8 +82,12 @@ const AppWrapper = styled.div`
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  /* The phone bottom bar is fixed: the last row (and the footer) scroll clear of it. */
-  padding-bottom: var(--app-bottom-nav, 0px);
+  /* The phone bottom bar is fixed: the last row (and the footer) scroll clear
+     of it. viewport-fit=cover (index.html) lets the page run under the home
+     indicator and, in landscape, the notch: keep clear of both. */
+  padding-bottom: max(var(--app-bottom-nav, 0px), env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 `;
 
 const AppBody = styled.div`

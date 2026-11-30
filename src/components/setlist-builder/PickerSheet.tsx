@@ -42,7 +42,7 @@ const Sheet = styled.div`
   background: var(--color-bg-secondary);
   display: flex;
   flex-direction: column;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 
   > * {
     flex: 1;

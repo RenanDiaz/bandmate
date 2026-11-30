@@ -71,6 +71,14 @@
      query), so jsdom, which ignores media queries, renders it for tests.
   6. *No band settings button* in the side navigation, same as the old
      desktop header; the band switcher's gear and the dashboard reach it.
+- **2026-11-30 — Fix after the first iPhone check (AC4).** The bar sat
+  under the home indicator and looked short: `index.html` lacked
+  `viewport-fit=cover`, so iOS reported `env(safe-area-inset-bottom)` as 0
+  and the bar never added the inset (nor did the editor's footer, the
+  picker or performance mode, which already asked for it). With `cover` the
+  page also runs under the notch in landscape, so `App`'s wrapper pads by
+  the left/right insets (and the bottom one where there is no bar), and
+  performance mode, `PickerSheet` and the drawer pad themselves.
 
 This is a design, not code. Signatures are the contract; no bodies here.
 It replaces the signed-in layout of [app-header.md](app-header.md) (one-line
