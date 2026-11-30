@@ -64,13 +64,13 @@ app would not start offline). If it fires, look at `globPatterns`,
 src/
 ├── components/        # React components (views, modals, forms); AppNavbar = the header, navigation/BottomNav = the phone tab bar, navigation/SideNav = the rail / sidebar (see "Header")
 ├── context/           # React Context: BandContext (global state), ToastContext (notifications; context + types in `toast.ts`, value stable so `useToast()` is safe in effect deps), offlineAuthController (auth modes), offlineDownloadController (running offline download + results)
-├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches, useMediaQuery, useAccountActions)
+├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches, usePlaceSuggestions, useMediaQuery, useAccountActions)
 ├── i18n/              # i18next setup + locales/{en,es}.json
 ├── lib/               # Utilities (analytics, supabaseClient, authSession, networkErrors, backingTrackEngine, offlineStore, offlineDownloadUi, platform, pwaUpdates, pushSupport, wakeLock, performPosition, sidebarPreference, showClock, isoCodes, pdfWorker, BandStorage, siteConfig, transposition, dates, calendar export)
 ├── services/          # Supabase + external API data access layer
 ├── styles/            # CSS design tokens
 ├── test/              # Vitest setup and fixtures (tests live next to code in __tests__/)
-├── utils/             # Pure helpers (songFilters, songSignals, setlistInsert, setlistMove, setlistGroups, deepEqual, performItems, setlistText, upcomingEvents, bandColors, bandSwitch, pdfPages, sheetSwipe, memberNames, pageTimings, sheetMusicNames, sheetMusicMatch, sheetMusicImport, songMatch, songCopy, sheetMusicCopy)
+├── utils/             # Pure helpers (songFilters, songSignals, setlistInsert, setlistMove, setlistGroups, deepEqual, performItems, setlistText, upcomingEvents, bandColors, bandSwitch, pdfPages, sheetSwipe, memberNames, pageTimings, sheetMusicNames, sheetMusicMatch, sheetMusicImport, songMatch, songCopy, sheetMusicCopy, placeSuggestions)
 ├── theme.ts           # Styled Components theme
 ├── entry-server.tsx   # Build-time SSR entry for the landing page
 ├── App.tsx            # Root component: providers, theme attribute, invite redirect, <AppNavbar />, footer
@@ -101,8 +101,8 @@ migrations/            # Legacy SQL, applied manually — historical reference
 | `songSheetMusicService.ts`, `sheetMusicStorageService.ts` | Sheet music PDFs per song (table + Storage), band-wide order via `position`; `addSheetMusic(file, …)` uploads first, then inserts the row (no row with an empty `file_url`); `updateSheetMusicDetails` (name, instrument); `replaceSheetMusicFile` keeps the row (position, timings that fit, preferences) and writes the file to a **new path** (`sheetMusicPath(…, version)`) so offline copies go outdated — never overwrite a path in place; the add modal takes several PDFs at once (`UploadQueueRows`, one `addSheetMusic` at a time, failed rows stay for Retry) with name and instrument suggested by `src/utils/sheetMusicNames.ts`; `/songs` has **Import sheet music** (`ImportSheetMusicModal`, `src/components/sheet-music/`, editors): many PDFs or a folder, each matched to a song by title (`sheetMusicMatch.ts`), reviewed (`sheetMusicImport.ts` rows: matched / ambiguous / unmatched / already uploaded by name) and uploaded one at a time; `getSheetMusicSummary(bandId)` (one query, `songs!inner(band_id)`) gives each song's PDF count and instruments for the library's badge and sheet-music filters (`filterBySheetMusic` in `songFilters.ts`; a failed load hides both, no toast); `getSheetMusicForSongs(ids)` loads several songs in one `.in()` query, grouped by song; `listSheetMusicFolderSizes` / `createSheetMusicDownloadUrl` size and fetch files for offline downloads; `getSheetMusicFingerprintRows(songIds)` (offline update check); `copySheetMusicToSong(sourceSongId, { songId, bandId })` copies another band's PDFs into a song as this band's own files (`copySheetMusicFile` = `storage.copy`, server-side; skips name + instrument duplicates via `sheetMusicToCopy`; no page timings; a failed insert removes the copied object), from the edit modal's **Copy sheet music (N)** (asks first; written at once, not on Save) and, after the song is created, from "Also copy its / their sheet music" in the new-song form and the bulk copy (`pairCopies` in `songCopy.ts` pairs each source with its new row) |
 | `sheetMusicPreferencesService.ts` | Per-user preferred PDF per song (`user_sheet_music_preferences`) + device-local preferred instrument |
 | `setlistsService.ts` | Setlists with embedded song references (JSONB `songs` column); `getSetlistFingerprintRows(ids)` (`id, updated_at, songs`, offline update check) |
-| `showsService.ts` | Show/gig scheduling; `getUpcomingShowsForBands(ids)` loads several bands' upcoming shows in one `.in("band_id")` query (`[]` without a round-trip for no ids) |
-| `rehearsalsService.ts` | Rehearsal scheduling; `getUpcomingRehearsalsForBands(ids)`, same shape |
+| `showsService.ts` | Show/gig scheduling; `getUpcomingShowsForBands(ids)` loads several bands' upcoming shows in one `.in("band_id")` query (`[]` without a round-trip for no ids); `getShowVenueHistory(bandId)` (`venue, venue_address, event_date`, newest first) feeds the venue suggestions (see "Venue suggestions"); `UpdateShowInput.venue` / `venue_address` take `null` to clear (an `undefined` field is dropped from the update) |
+| `rehearsalsService.ts` | Rehearsal scheduling; `getUpcomingRehearsalsForBands(ids)`, same shape; `getRehearsalLocationHistory(bandId)` feeds the location suggestions; `UpdateRehearsalInput.location` takes `null` to clear |
 | `requestsService.ts` | Band requests/proposals with comments and votes |
 | `reportsService.ts` | Band reports/statistics |
 | `calendarSubscriptionService.ts` | Per-user iCal feed subscriptions (served by the `calendar-feed` Edge Function): shows/rehearsals toggles, time zone, one-tap subscribe links (`webcal://`, Google, Outlook.com) |
@@ -794,6 +794,24 @@ read 4.1, 4.2 in the detail); performance mode shows `Medley · label · 2/3`
 in the top bar (every content view) and names the next member in "Up next".
 Optimize order passes its rebuilt list through `regroupMedleys`.
 
+### Venue suggestions
+
+([docs/specs/venue-suggestions.md](docs/specs/venue-suggestions.md)) The
+venue field of New / Edit show and the location field of New / Edit
+rehearsal are `PlaceField` (`src/components/`), the band's previous places
+under a `SuggestionInput` (`src/components/ui/`, an ARIA combobox). No table:
+`usePlaceSuggestions(kind, bandId, enabled)` reads the history once per open
+form (a failure only empties the list: no toast, no `reportNetworkFailure()`)
+and `placeSuggestions.ts` (pure) groups by `normalizePlace` (case, spaces,
+accents), keeps the most recent spelling and non-empty address, ranks by most
+recent use, matches name or address, 6 rows. Shows and rehearsals never share
+a pool. A pick fills the address only through `addressAfterPick` (an empty
+field or one a previous pick filled; a typed address is never overwritten).
+`SuggestionInput` swallows Enter (would submit the form) and Escape (keydown
+**and** keyup: reactstrap's `Modal` closes on keyup) only while its list is
+open. The form cards around it have no `overflow: hidden` (it would clip the
+list): header and footer carry the radius instead.
+
 ### Real-time Features
 
 **Performance Sync** (`usePerformanceSync` hook): Enables synchronized setlist navigation during performances.
@@ -1222,6 +1240,7 @@ Index: [docs/README.md](docs/README.md).
 - [docs/specs/member-names.md](docs/specs/member-names.md) - Spec (implemented, manual validation pending): member names and per-band nicknames — nickname → name → email everywhere in a band, owner sets anyone's nickname and each member their own, "Your name" for email accounts, member list requires membership (1 phase, 1 PR)
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) - Spec (implemented, Phases 1–2, manual validation pending): sheet music management — PDF badges and sheet-music filters in the library (incl. "missing my instrument"), edit and replace a PDF in place (new storage path so offline copies go outdated), upload-first fix, guest upload policy fix, multi-file upload and band-wide import matched by title (2 phases, 4 PRs)
 - [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) - Spec (implemented, Phases 1–4, manual validation pending): copy songs between your own bands — suggestions in Add new song from your other bands (lyrics, chords, key, tempo; no timings, sheet music or backing-track flag), duplicate warning, bulk copy from another band, fill a song the band already has from the edit modal (Fill empty fields / Replace all); copy the sheet music as this band's own files (edit modal, new-song form, bulk copy); only bands you belong to, no migration (4 phases, 6 PRs)
+- [docs/specs/venue-suggestions.md](docs/specs/venue-suggestions.md) - Spec (implemented, manual validation pending): venue and rehearsal-place suggestions — the band's previous show venues (with address) and rehearsal locations suggested while typing, derived from history with no new table or migration (1 phase, 1 PR)
 - [docs/setup/push-notifications.md](docs/setup/push-notifications.md) - Push notifications: VAPID keys, secrets, Vault, deploy, end-to-end check
 - [docs/specs/band-push-notifications.md](docs/specs/band-push-notifications.md) - Spec (implemented and validated, Phases 1–4): band push notifications — Web Push (VAPID) from DB triggers via an outbox + Edge Function when another member adds a show, rehearsal or setlist, or moves / cancels a show or rehearsal (coalesced 2 min, `pg_cron`), and to the invitee when invited to a band; no feature flag since Phase 4 (4 phases, 5 PRs)
 - [migrations/README.md](migrations/README.md) - Database migration guide

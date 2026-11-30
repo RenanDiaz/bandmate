@@ -815,6 +815,10 @@
       "dissolved": "The medley was ungrouped: a medley needs two songs"
     }
   },
+  "places": {
+    "suggestions": "Previous places",
+    "lastUsed": "Last: {{date}}"
+  },
   "shows": {
     "title": "Shows",
     "subtitle": "Schedule and manage your upcoming gigs and performances",

@@ -12,6 +12,8 @@ import { getLocalToday } from "../lib/dateUtils";
 import type { Setlist } from "../services/setlistsService";
 import type { Show } from "../services/showsService";
 import { Select } from "./ui/Select";
+import { PlaceField } from "./PlaceField";
+import { usePlaceSuggestions } from "../hooks/usePlaceSuggestions";
 
 interface Props {
   bandId: number;
@@ -38,6 +40,7 @@ export const NewRehearsalForm: FC<Props> = ({ bandId, onRehearsalCreated }) => {
   const [showId, setShowId] = useState("");
   const [setlistId, setSetlistId] = useState("");
   const [notes, setNotes] = useState("");
+  const locationSuggestions = usePlaceSuggestions("rehearsal", bandId, isOpen);
 
   useEffect(() => {
     if (isOpen && bandId) {
@@ -139,11 +142,12 @@ export const NewRehearsalForm: FC<Props> = ({ bandId, onRehearsalCreated }) => {
                   <Col md={6}>
                     <FormGroup>
                       <StyledLabel for="location">{t('rehearsals.location')}</StyledLabel>
-                      <StyledInput
-                        type="text"
+                      <PlaceField
                         id="location"
                         value={location}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setLocation(e.target.value)}
+                        onChange={setLocation}
+                        suggestions={locationSuggestions}
+                        onPick={(picked) => setLocation(picked.name)}
                         placeholder={t('rehearsals.placeholders.location')}
                       />
                     </FormGroup>
@@ -309,10 +313,10 @@ const FormCard = styled.div`
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: ${theme.radius.lg};
-  overflow: hidden;
 `;
 
 const FormHeader = styled.div`
+  border-radius: ${theme.radius.lg} ${theme.radius.lg} 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -417,6 +421,7 @@ const FormHint = styled.small`
 `;
 
 const FormFooter = styled.div`
+  border-radius: 0 0 ${theme.radius.lg} ${theme.radius.lg};
   display: flex;
   justify-content: flex-end;
   gap: ${theme.space[3]};

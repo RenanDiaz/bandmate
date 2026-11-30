@@ -10,6 +10,9 @@ import { getBandSetlists } from "../services/setlistsService";
 import { getLocalToday } from "../lib/dateUtils";
 import type { Setlist } from "../services/setlistsService";
 import { Select } from "./ui/Select";
+import { PlaceField } from "./PlaceField";
+import { usePlaceSuggestions } from "../hooks/usePlaceSuggestions";
+import { addressAfterPick, type PlaceSuggestion } from "../utils/placeSuggestions";
 
 interface Props {
   bandId: number;
@@ -30,12 +33,24 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
   const [name, setName] = useState("");
   const [venue, setVenue] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
+  // The address the last venue pick put in the field (a later pick may replace it).
+  const [addressFromPick, setAddressFromPick] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState(today);
   const [eventTime, setEventTime] = useState("");
   const [doorsTime, setDoorsTime] = useState("");
   const [soundcheckTime, setSoundcheckTime] = useState("");
   const [setlistId, setSetlistId] = useState("");
   const [notes, setNotes] = useState("");
+  const venueSuggestions = usePlaceSuggestions("show", bandId, isOpen);
+
+  const handleVenuePick = (picked: PlaceSuggestion) => {
+    setVenue(picked.name);
+    const address = addressAfterPick(venueAddress, addressFromPick, picked);
+    if (address !== null) {
+      setVenueAddress(address);
+      setAddressFromPick(address);
+    }
+  };
 
   useEffect(() => {
     if (isOpen && bandId) {
@@ -47,6 +62,7 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
     setName("");
     setVenue("");
     setVenueAddress("");
+    setAddressFromPick(null);
     setEventDate(getLocalToday());
     setEventTime("");
     setDoorsTime("");
@@ -189,11 +205,12 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
                   <Col md={6}>
                     <FormGroup>
                       <StyledLabel for="venue">{t('shows.venueName')}</StyledLabel>
-                      <StyledInput
-                        type="text"
+                      <PlaceField
                         id="venue"
                         value={venue}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setVenue(e.target.value)}
+                        onChange={setVenue}
+                        suggestions={venueSuggestions}
+                        onPick={handleVenuePick}
                         placeholder={t('shows.placeholders.venueFull')}
                       />
                     </FormGroup>
@@ -205,7 +222,10 @@ export const NewShowForm: FC<Props> = ({ bandId, onShowCreated }) => {
                         type="text"
                         id="venueAddress"
                         value={venueAddress}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setVenueAddress(e.target.value)}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                          setVenueAddress(e.target.value);
+                          setAddressFromPick(null);
+                        }}
                         placeholder={t('shows.placeholders.venueAddress')}
                       />
                     </FormGroup>
@@ -309,10 +329,10 @@ const FormCard = styled.div`
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: ${theme.radius.lg};
-  overflow: hidden;
 `;
 
 const FormHeader = styled.div`
+  border-radius: ${theme.radius.lg} ${theme.radius.lg} 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -417,6 +437,7 @@ const FormHint = styled.small`
 `;
 
 const FormFooter = styled.div`
+  border-radius: 0 0 ${theme.radius.lg} ${theme.radius.lg};
   display: flex;
   justify-content: flex-end;
   gap: ${theme.space[3]};
