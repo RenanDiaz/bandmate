@@ -453,7 +453,7 @@ const SetlistEditor: FC = () => {
   // The page decides wide vs narrow by its own width (a side navigation takes
   // part of the viewport); CSS follows the same flag through `data-layout`.
   const [pageElement, setPageElement] = useState<HTMLDivElement | null>(null);
-  const capabilities = useInputCapabilities(pageElement);
+  const capabilities = useInputCapabilities(pageElement, EDITOR_WIDE_MIN_WIDTH);
   const [isPickerSheetOpen, setIsPickerSheetOpen] = useState(false);
   // A picker row being dragged into the setlist, and the row it would land before.
   const [pickerDragSong, setPickerDragSong] = useState<Song | null>(null);
@@ -1529,10 +1529,19 @@ const SetlistEditor: FC = () => {
 
 // Styled Components
 
+/**
+ * The page width from which the editor shows two columns (picker beside the
+ * setlist). 940, not lg's 992: with the side navigation's rail a 1024–1032 px
+ * screen (laptops, 13" iPads in portrait) leaves ≈ 944–952 px, where two
+ * ≈ 430 px columns still fit (app-navigation.md PR 2.2).
+ */
+const EDITOR_WIDE_MIN_WIDTH = 940;
+
 /*
- * Narrow layout (one column, picker in a sheet): the page under 992 px wide,
- * decided once by useInputCapabilities(pageElement) and written on
- * PageWrapper as data-layout, so CSS and the rendered picker always agree.
+ * Narrow layout (one column, picker in a sheet): the page under
+ * EDITOR_WIDE_MIN_WIDTH, decided once by useInputCapabilities(pageElement)
+ * and written on PageWrapper as data-layout, so CSS and the rendered picker
+ * always agree.
  */
 const narrow = `[data-layout="narrow"] &`;
 

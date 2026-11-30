@@ -33,7 +33,11 @@ function matches(query: string, fallback: boolean): boolean {
  * With `layoutElement` (and ResizeObserver), `wide` follows that element's
  * width instead of the viewport's; without either, the media query.
  */
-export function useInputCapabilities(layoutElement?: HTMLElement | null): InputCapabilities {
+export function useInputCapabilities(
+  layoutElement?: HTMLElement | null,
+  /** The element's width from which it is wide; the viewport query always uses `lg`. */
+  elementMinWidth: number = WIDE_MIN_WIDTH
+): InputCapabilities {
   const [pointerMedia, setPointerMedia] = useState(() => matches(POINTER_QUERY, FALLBACK.hover));
   const [mediaWide, setWide] = useState(() => matches(WIDE_QUERY, FALLBACK.wide));
   // null until the element is measured (or when it can't be).
@@ -63,7 +67,7 @@ export function useInputCapabilities(layoutElement?: HTMLElement | null): InputC
       setElementWide(null);
       return;
     }
-    const update = (width: number) => setElementWide(width >= WIDE_MIN_WIDTH);
+    const update = (width: number) => setElementWide(width >= elementMinWidth);
     update(layoutElement.getBoundingClientRect().width);
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
@@ -71,7 +75,7 @@ export function useInputCapabilities(layoutElement?: HTMLElement | null): InputC
     });
     observer.observe(layoutElement);
     return () => observer.disconnect();
-  }, [layoutElement]);
+  }, [layoutElement, elementMinWidth]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

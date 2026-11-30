@@ -62,11 +62,11 @@ app would not start offline). If it fires, look at `globPatterns`,
 
 ```
 src/
-├── components/        # React components (views, modals, forms); AppNavbar = the header, navigation/BottomNav = the phone tab bar (see "Header")
+├── components/        # React components (views, modals, forms); AppNavbar = the header, navigation/BottomNav = the phone tab bar, navigation/SideNav = the rail / sidebar (see "Header")
 ├── context/           # React Context: BandContext (global state), ToastContext (notifications; context + types in `toast.ts`, value stable so `useToast()` is safe in effect deps), offlineAuthController (auth modes), offlineDownloadController (running offline download + results)
-├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches)
+├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches, useMediaQuery)
 ├── i18n/              # i18next setup + locales/{en,es}.json
-├── lib/               # Utilities (analytics, supabaseClient, authSession, networkErrors, backingTrackEngine, offlineStore, offlineDownloadUi, platform, pwaUpdates, pushSupport, wakeLock, performPosition, showClock, isoCodes, pdfWorker, BandStorage, siteConfig, transposition, dates, calendar export)
+├── lib/               # Utilities (analytics, supabaseClient, authSession, networkErrors, backingTrackEngine, offlineStore, offlineDownloadUi, platform, pwaUpdates, pushSupport, wakeLock, performPosition, sidebarPreference, showClock, isoCodes, pdfWorker, BandStorage, siteConfig, transposition, dates, calendar export)
 ├── services/          # Supabase + external API data access layer
 ├── styles/            # CSS design tokens
 ├── test/              # Vitest setup and fixtures (tests live next to code in __tests__/)
@@ -142,8 +142,17 @@ migrations/            # Legacy SQL, applied manually — historical reference
 Unknown paths redirect to `/`. The source of truth is the `<Routes>` block in `src/AppMain.tsx`. Offline, most
 routes render a fallback instead (see "Offline screens").
 
+**Navigation by width** ([docs/specs/app-navigation.md](docs/specs/app-navigation.md)).
+Logged out (and while auth resolves below `md`): the top header everywhere.
+Signed in (`session` or `offline-cached`): below `md` the header + the phone
+bottom bar; from `md` the **side navigation** (`SideNav`, below) and no
+header. `App` lays out `<AppNavbar />` then a row of `SideNav` (only with a
+user) and the page column (`AppColumn`, `min-width: 0`).
+
 **Header** (`src/components/AppNavbar.tsx`,
-[docs/specs/app-header.md](docs/specs/app-header.md)). Desktop and offcanvas
+[docs/specs/app-header.md](docs/specs/app-header.md)). Hidden from `md` up
+when there is a user or auth is still resolving (no flash of the header
+before the side navigation); its measured height then drops to 0. Desktop and offcanvas
 render from one `NAV_LINKS` array (`src/components/navLinks.ts`); the active
 rule lives only in `isNavLinkActive`. The desktop layout starts at `lg`
 (992 px): its `max-width` queries use `theme.breakpoints.lgDown` (991.98 px),
@@ -164,7 +173,20 @@ changes?"). While it shows, `AppNavbar` sets `data-app-nav="bottom"` on
 `<html>`, which gives `--app-bottom-nav` (bar + safe area, else `0px`,
 `src/styles/design-tokens.css`) a value: `App`'s wrapper pads by it and
 toasts and `PwaReloadPrompt` float above it. Anything new fixed to the
-bottom of the screen uses the same variable. Phone-only max-width queries
+bottom of the screen uses the same variable.
+
+**Side navigation** (`src/components/navigation/SideNav.tsx`, Phase 2):
+sticky, full height, `zIndex.sticky`; hidden below `md` (`mdDown`) and in
+print; performance mode covers it. 768–1279 px: the **rail** (80 px, icon
+over a short label for every `NAV_LINKS` entry, band as its `BandAvatar`,
+theme icon, account avatar). From 1280 px (`useMediaQuery`): the
+**sidebar** (240 px: logo, band name, labels beside icons, "Collapse
+sidebar"), collapsible to the rail per device (`bandmate_sidebar_collapsed`,
+`src/lib/sidebarPreference.ts`, read/written in try/catch; `wipeAll()`
+leaves it). Only the links scroll: the band switcher (`BandSwitcher
+placement="beside"`) and the account menu (`AuthButton placement="above"`)
+must stay outside any scroll container or their popovers get clipped.
+Phone-only max-width queries
 use `theme.breakpoints.mdDown` (767.98 px), like `lgDown`.
 The top header's height is `--app-top-nav`, **measured** by `AppNavbar`
 (ResizeObserver: 71 px desktop, 65 px with the hamburger, 53 px on a phone;
@@ -503,9 +525,13 @@ successes, and always ends band
 resolution so a failed load renders the no-band UI instead of a spinner.
 
 **Account menu** (`src/AuthButton.tsx`, one component, two layouts). In the
-desktop bar it is `variant="dropdown"` with `compact`: a trigger with the avatar
-(no email; the open menu shows it) opens a floating menu (closed by Escape, a
-click outside or the trigger). In the mobile drawer (`CustomOffcanvas`) it is
+side navigation it is `variant="dropdown"` with `placement="above"` (the menu
+opens upwards, left-anchored; `compact` in the rail = the avatar alone, the
+expanded sidebar shows the name, full width). The header still renders it
+`compact` (from `lg`), but a signed-in user no longer sees the header there.
+In both, a trigger (the avatar, plus the
+account's name or email when not compact) opens a floating menu (closed by
+Escape, a click outside or the trigger). In the mobile drawer (`CustomOffcanvas`) it is
 `variant="inline"`: the same content as flat rows of the drawer (account
 header, Language, Offline setlists, About, Your name, Notifications, Check for updates, Sign out) with
 `onAction` closing the drawer. Notifications shows only in `session` and
@@ -699,7 +725,8 @@ the songs and computes `computeSongSignals` (`src/utils/songSignals.ts`, pure):
 history sorts; no toast. Filters and sort (`songFilters.ts`: `filterByPicker`,
 `sortForPicker`, `pickerFacets`) are one JSON object per device,
 `bandmate_setlist_picker` (`usePickerState`, parsed field by field). Layout
-follows the page's own width (≥ 992 px: `useInputCapabilities(pageElement)`
+follows the page's own width (≥ 940 px, `EDITOR_WIDE_MIN_WIDTH`: two ≈ 430 px
+columns still fit beside the rail on a 1024 px screen; `useInputCapabilities(pageElement, min)`
 measures `PageWrapper` with a ResizeObserver, so a side navigation narrows
 it; the flag is written as `data-layout="wide" | "narrow"` and the styles use
 `[data-layout="narrow"] &`, never a viewport media query), affordances follow
@@ -1174,7 +1201,7 @@ Index: [docs/README.md](docs/README.md).
 - [docs/specs/setlist-builder.md](docs/specs/setlist-builder.md) - Spec (implemented and validated, Phases 1–3): setlist builder — song picker with play history, filters and multi-select, touch reordering, target duration, templates, copy, candidates (3 phases, 4 PRs, no AI; §11 documents the unscheduled AI follow-up)
 - [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) - Spec (implemented, manual validation pending): medleys — consecutive songs grouped into one named entry, rendering-only (1 phase, 1 PR; fragments are v2)
 - [docs/specs/app-header.md](docs/specs/app-header.md) - Spec (implemented and validated): lighter app header — About out of the nav (footer + user menu), one link list for desktop and offcanvas, desktop layout from `lg`, compact user button (1 phase, 1 PR)
-- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) - Spec (Phase 1 implemented, manual validation pending; Phase 2 not started): side and bottom navigation — bottom tab bar on phones (Home · Songs · Setlists · Shows · More), a labelled rail from 768 px (iPad portrait), a collapsible sidebar from 1280 px, top header only when logged out (2 phases, 3 PRs)
+- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) - Spec (implemented, Phases 1–2; device validation pending): side and bottom navigation — bottom tab bar on phones (Home · Songs · Setlists · Shows · More), a labelled rail from 768 px (iPad portrait), a collapsible sidebar from 1280 px, top header only when logged out (2 phases, 3 PRs)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) - Spec (implemented, validated except AC6 as guest, AC8 and AC9): my upcoming events — shows and rehearsals of every band on the dashboard, one tap selects the band and opens the event or its setlist (1 phase, 4 PRs)
 - [docs/specs/show-clock.md](docs/specs/show-clock.md) - Spec (implemented, validated except AC4–AC6 and AC10, which need a real backing track): show clock in performance mode — started by the first song's backing track or by hand, Stop / Resume / Reset for soundchecks (1 phase, 1 PR)
 - [docs/specs/member-sign-in-help.md](docs/specs/member-sign-in-help.md) - Spec (implemented and validated): email a member how to sign in — owner-only button in the member list, Edge Function naming the account / button they use, per-recipient rate limit (1 phase, 1 PR)

@@ -287,3 +287,20 @@ describe("AuthButton avatar", () => {
     expect(second.container.querySelector("img")).toBeNull();
   });
 });
+
+describe("AuthButton placement above (app-navigation AC11)", () => {
+  it("compact shows the avatar alone; the menu still opens", async () => {
+    renderApp(<AuthButton compact placement="above" />, { ctx: signedIn });
+    const trigger = screen.getByRole("button", { name: "User menu" });
+    expect(trigger.querySelector(".bi-chevron-down")).toBeNull();
+    await userEvent.click(trigger);
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("not compact shows the account label and the chevron", () => {
+    renderApp(<AuthButton placement="above" />, { ctx: signedIn });
+    const trigger = screen.getByRole("button", { name: "User menu" });
+    expect(trigger.textContent).toContain("ana@example.com");
+    expect(trigger.querySelector(".bi-chevron-down")).not.toBeNull();
+  });
+});
