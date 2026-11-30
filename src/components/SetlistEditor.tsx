@@ -1692,7 +1692,7 @@ const SetlistPanel = styled.div`
   display: flex;
   flex-direction: column;
   /* 280px with the old ≈72px header: the header now counts on its own. */
-  max-height: calc(100vh - var(--app-top-nav, 0px) - 208px);
+  max-height: calc(100vh - var(--app-top-chrome) - 208px);
   overflow: hidden;
 
   /* Narrow: the setlist is the page (spec §2); the sticky footer sits below it. */

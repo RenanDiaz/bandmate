@@ -180,7 +180,12 @@ bottom of the screen uses the same variable. The viewport has
 the page runs under the home indicator and, in landscape, the notch: `App`'s
 wrapper pads by the left/right insets (and the bottom one without the bar),
 and a full-screen fixed layer (performance mode, `PickerSheet`, the drawer)
-pads itself by the insets it touches.
+pads itself by the insets it touches. The top inset (status bar / notch of
+the installed app): the header pads its top by it (so `--app-top-nav`
+includes it), the side navigation too, and with the side navigation `App`
+pads the page column and draws `StatusBarBackdrop` (a fixed strip, `md` up)
+over it. Sticky offsets and heights use `--app-top-chrome` (`max` of
+`--app-top-nav` and the inset), not `--app-top-nav`.
 
 **Side navigation** (`src/components/navigation/SideNav.tsx`, Phase 2):
 sticky, full height, `zIndex.sticky`; hidden below `md` (`mdDown`) and in
@@ -205,7 +210,7 @@ Phone-only max-width queries
 use `theme.breakpoints.mdDown` (767.98 px), like `lgDown`.
 The top header's height is `--app-top-nav`, **measured** by `AppNavbar`
 (ResizeObserver: 71 px desktop, 65 px with the hamburger, 53 px on a phone;
-removed on unmount): sticky offsets below it (`ReorderToolbar`) use it, and a
+removed on unmount): sticky offsets below it (`ReorderToolbar`) use `--app-top-chrome` (it or the status-bar inset), and a
 page that fills the screen uses `min-height: var(--app-page-min-height)`
 (100vh minus both bars). Never hard-code the header height again.
 

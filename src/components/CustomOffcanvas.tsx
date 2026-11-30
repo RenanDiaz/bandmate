@@ -138,7 +138,9 @@ const OffcanvasContainer = styled.div<{
   flex-direction: column;
   animation: ${({ $isClosing }) => ($isClosing ? slideOut : slideIn)} 0.3s ease-in-out;
   overflow-y: auto;
-  /* The last rows (Sign out) stay above the home indicator. */
+  /* The header row stays below the status bar / notch, the last rows (Sign
+     out) above the home indicator. */
+  padding-top: env(safe-area-inset-top, 0px);
   padding-right: env(safe-area-inset-right, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 `;

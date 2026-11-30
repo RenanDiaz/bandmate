@@ -326,8 +326,13 @@
      the width: logo, hamburger); 0px when there is none. */
   --app-top-nav: 0px;
   --app-bottom-nav: 0px;
+  /* What covers the top of the page: the header (its height includes the
+     status-bar inset) or, with no header (side navigation), the status-bar
+     strip of an installed app (StatusBarBackdrop in App.tsx). Use this, not
+     --app-top-nav, for sticky offsets and heights. */
+  --app-top-chrome: max(var(--app-top-nav), env(safe-area-inset-top, 0px));
   /* A page that fills the screen between the bars (it used to be 100vh - 80px). */
-  --app-page-min-height: calc(100vh - var(--app-top-nav) - var(--app-bottom-nav));
+  --app-page-min-height: calc(100vh - var(--app-top-chrome) - var(--app-bottom-nav));
 }
 
 @media (max-width: 767.98px) {
