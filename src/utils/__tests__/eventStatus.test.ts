@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelsSilently, isClosable, isOpenStatus, isToConfirm } from "../eventStatus";
+import { cancelsSilently, isClosable, isOpenStatus, isToConfirm, toConfirmWindowStart } from "../eventStatus";
 
 const TODAY = "2026-11-30";
 
@@ -35,5 +35,11 @@ describe("eventStatus (event-completion spec, decisions 1, 3, 5)", () => {
     expect(cancelsSilently("2026-11-29", TODAY)).toBe(true);
     expect(cancelsSilently(TODAY, TODAY)).toBe(false);
     expect(cancelsSilently("2026-12-01", TODAY)).toBe(false);
+  });
+
+  it("the To confirm window starts 30 days back, across months and years (AC8)", () => {
+    expect(toConfirmWindowStart("2026-11-30")).toBe("2026-10-31");
+    expect(toConfirmWindowStart("2026-01-15")).toBe("2025-12-16");
+    expect(toConfirmWindowStart("2026-03-31", 1)).toBe("2026-03-30");
   });
 });

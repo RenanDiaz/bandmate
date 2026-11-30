@@ -30,3 +30,18 @@ export function isToConfirm(status: EventStatus | string | null | undefined, dat
 export function cancelsSilently(date: string, today: string): boolean {
   return date < today;
 }
+
+/** The dashboard asks about open events of the last this-many days (§7.1). */
+export const TO_CONFIRM_WINDOW_DAYS = 30;
+
+/**
+ * First date of the "To confirm" window: `today` minus `days`, as
+ * `YYYY-MM-DD`. Computed at local noon so a DST change never moves the day.
+ */
+export function toConfirmWindowStart(today: string, days: number = TO_CONFIRM_WINDOW_DAYS): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const date = new Date(y, m - 1, d, 12);
+  date.setDate(date.getDate() - days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

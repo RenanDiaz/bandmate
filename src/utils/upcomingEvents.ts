@@ -53,6 +53,11 @@ export function mergeUpcomingEvents(
   return events.sort((a, b) => compareEvents(a, b, bandNameById));
 }
 
+/** Stable key of an event across both kinds (`show-<id>` / `rehearsal-<id>`). */
+export function eventKey(event: UpcomingEvent): string {
+  return `${event.type}-${event.id}`;
+}
+
 /** Route of the event itself. */
 export function eventPath(event: UpcomingEvent): string {
   return event.type === "show" ? `/shows/${event.id}` : `/rehearsals/${event.id}`;

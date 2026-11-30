@@ -19,6 +19,8 @@ import { OfflineLockedHome } from "./offline/OfflineMessage";
 import { SchemaWipeNotice } from "./offline/SchemaWipeNotice";
 import { UpcomingEventRow } from "./home/UpcomingEventRow";
 import { MyUpcomingEvents } from "./home/MyUpcomingEvents";
+import { EventsToConfirm } from "./home/EventsToConfirm";
+import { canManageEvents } from "../services/bandMembersService";
 import { eventPath, mergeUpcomingEvents } from "../utils/upcomingEvents";
 import type { UpcomingEvent } from "../utils/upcomingEvents";
 
@@ -80,6 +82,9 @@ const Home = () => {
             <BandHeading>
               <i className="bi bi-people-fill" aria-hidden="true"></i> {selectedBand.name}
             </BandHeading>
+            {/* Open past events of this band, answered in one tap
+                (event-completion spec, Phase 2). Guests never see it. */}
+            {canManageEvents(selectedBand.user_role ?? null) && <EventsToConfirm bandId={selectedBand.id} />}
 
             {loading ? (
               <LoadingState>

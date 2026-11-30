@@ -1,6 +1,6 @@
 # Spec: Closing shows and rehearsals
 
-> **Status:** Phase 1 implemented (PR 1.1), manual validation pending; Phase 2 not started · **Created:** 2026-11-30 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PR 1.1, PR 2.1), manual validation pending · **Created:** 2026-11-30 · **Owner:** Renán Díaz
 > **Origin:** "Marcar un ensayo o un show como completados no es intuitivo:
 > me toca ir a Shows o Ensayos, al tab Past o All, y abrir el formulario de
 > edición para cambiarlo ahí."
@@ -188,10 +188,19 @@ setlist, a rehearsal), one cancelled, one older than 30 days: only the two
 show (AC8); answer both (AC9); seed 6 (AC10); as guest and offline (AC11);
 open the setlist editor's picker after confirming the show (AC12).
 
-#### PR 2.1 — "To confirm" card
+#### PR 2.1 — "To confirm" card (implemented)
 
 The two service reads, `EventsToConfirm` and its body, `Home` wiring,
 i18n, render test.
+
+As built: `getShowsToConfirm` / `getRehearsalsToConfirm` (window from
+`toConfirmWindowStart`, `src/utils/eventStatus.ts`), `EventsToConfirm`
+(load, answers, toasts) and the presentational `EventsToConfirmBody` in
+`src/components/home/`, rendered by `Home` under the band's heading when
+`canManageEvents`. "It didn't happen" passes the whole row to
+`markShowCancelled` / `markRehearsalCancelled`, so it takes the silent
+`cancel_past_event` path (every row is dated before today). A failed answer
+keeps the row and toasts; a failed load renders nothing.
 
 ## 6. Out of scope / follow-ups
 

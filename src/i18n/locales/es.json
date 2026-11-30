@@ -143,7 +143,15 @@
     "inWeekAndDays_other": "En 1 semana y {{days}} días",
     "inWeeksAndDays_one": "En {{weeks}} semanas y {{days}} día",
     "inWeeksAndDays_other": "En {{weeks}} semanas y {{days}} días",
-    "at": "a las"
+    "at": "a las",
+    "toConfirmTitle": "Por confirmar",
+    "toConfirmHint": "Estas fechas ya pasaron. ¿Se hicieron?",
+    "toConfirmHappened": "Sí, se hizo",
+    "toConfirmDidntHappen": "No se hizo",
+    "toConfirmMarkedCompleted": "“{{name}}” marcado como completado",
+    "toConfirmMarkedCancelled": "“{{name}}” marcado como no realizado",
+    "toConfirmError": "No se pudo guardar. Inténtalo de nuevo.",
+    "toConfirmShowAll": "Mostrar todos ({{count}})"
   },
   "landing": {
     "badge": "Gratis durante la beta",
