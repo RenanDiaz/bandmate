@@ -166,6 +166,11 @@ changes?"). While it shows, `AppNavbar` sets `data-app-nav="bottom"` on
 toasts and `PwaReloadPrompt` float above it. Anything new fixed to the
 bottom of the screen uses the same variable. Phone-only max-width queries
 use `theme.breakpoints.mdDown` (767.98 px), like `lgDown`.
+The top header's height is `--app-top-nav`, **measured** by `AppNavbar`
+(ResizeObserver: 71 px desktop, 65 px with the hamburger, 53 px on a phone;
+removed on unmount): sticky offsets below it (`ReorderToolbar`) use it, and a
+page that fills the screen uses `min-height: var(--app-page-min-height)`
+(100vh minus both bars). Never hard-code the header height again.
 
 ### Data Flow
 
@@ -694,7 +699,11 @@ the songs and computes `computeSongSignals` (`src/utils/songSignals.ts`, pure):
 history sorts; no toast. Filters and sort (`songFilters.ts`: `filterByPicker`,
 `sortForPicker`, `pickerFacets`) are one JSON object per device,
 `bandmate_setlist_picker` (`usePickerState`, parsed field by field). Layout
-follows width (`lg`), affordances follow input: `useInputCapabilities()`
+follows the page's own width (≥ 992 px: `useInputCapabilities(pageElement)`
+measures `PageWrapper` with a ResizeObserver, so a side navigation narrows
+it; the flag is written as `data-layout="wide" | "narrow"` and the styles use
+`[data-layout="narrow"] &`, never a viewport media query), affordances follow
+input: `useInputCapabilities()`
 (`(hover: hover) and (pointer: fine)`, then the last `pointerdown` type; never
 the user agent). Wide + pointer: `+`, checkbox + Shift range, `/`, `↑`/`↓`,
 `Enter`, drag a row into the setlist (`pickerDnd.ts`: prefixed draggable ids,

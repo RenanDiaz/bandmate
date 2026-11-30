@@ -317,11 +317,17 @@
 /* ============================================
    APP CHROME (docs/specs/app-navigation.md)
    Room the fixed navigation takes, for the page, toasts and prompts.
-   AppNavbar sets data-app-nav="bottom" while the phone bottom bar is shown;
+   AppNavbar writes --app-top-nav and sets data-app-nav="bottom" while the
+   phone bottom bar is shown;
    56px is BOTTOM_NAV_HEIGHT in src/components/navigation/BottomNav.tsx.
    ============================================ */
 :root {
+  /* Height of the sticky top header, measured by AppNavbar (it changes with
+     the width: logo, hamburger); 0px when there is none. */
+  --app-top-nav: 0px;
   --app-bottom-nav: 0px;
+  /* A page that fills the screen between the bars (it used to be 100vh - 80px). */
+  --app-page-min-height: calc(100vh - var(--app-top-nav) - var(--app-bottom-nav));
 }
 
 @media (max-width: 767.98px) {

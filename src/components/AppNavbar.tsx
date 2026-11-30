@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Navbar, Nav, NavItem, Button } from "reactstrap";
@@ -42,6 +42,24 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
   const showBottomNav = !!user && !hidesBottomNav(location.pathname);
   const drawerLinks = drawer === "more" ? MORE_NAV_LINKS : NAV_LINKS;
 
+  // `--app-top-nav`: the header's real height, for sticky offsets and page
+  // min-heights (design-tokens.css). It changes with the width (logo size,
+  // hamburger), so it is measured, not hard-coded.
+  const containerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const nav = containerRef.current?.closest("nav");
+    if (!nav) return;
+    const root = document.documentElement;
+    const write = () => root.style.setProperty("--app-top-nav", `${nav.getBoundingClientRect().height}px`);
+    write();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
+    observer?.observe(nav);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--app-top-nav");
+    };
+  }, []);
+
   // `--app-bottom-nav` (design-tokens.css) makes room for the bar below md.
   useEffect(() => {
     if (!showBottomNav) return;
@@ -53,7 +71,7 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
   return (
     <>
       <StyledNavbar expand="lg" $mode={mode}>
-        <NavbarContainer>
+        <NavbarContainer ref={containerRef}>
           <NavBrandContainer>
             <DesktopLogo to="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
               <Logo size={32} variant="full" theme={mode} />
