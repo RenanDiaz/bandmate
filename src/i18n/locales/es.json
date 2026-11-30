@@ -54,7 +54,9 @@
     "switchToLightMode": "Cambiar a modo claro",
     "switchToDarkMode": "Cambiar a modo oscuro",
     "lightMode": "Modo Claro",
-    "darkMode": "Modo Oscuro"
+    "darkMode": "Modo Oscuro",
+    "main": "Navegación principal",
+    "more": "Más"
   },
   "bandSwitcher": {
     "myBands": "Mis Bandas",

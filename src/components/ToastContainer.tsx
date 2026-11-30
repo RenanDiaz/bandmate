@@ -35,7 +35,8 @@ export const ToastContainer: FC<Props> = ({ toasts, onDismiss }) => {
 
 const Container = styled.div`
   position: fixed;
-  bottom: ${theme.space[4]};
+  /* Above the phone bottom bar when it is shown (design-tokens.css). */
+  bottom: calc(${theme.space[4]} + var(--app-bottom-nav, 0px));
   right: ${theme.space[4]};
   z-index: ${theme.zIndex.tooltip + 10};
   display: flex;

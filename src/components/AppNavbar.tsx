@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Navbar, Nav, NavItem, Button } from "reactstrap";
@@ -9,10 +9,13 @@ import { BandSwitcher } from "./BandSwitcher";
 import { Logo } from "./Logo";
 import { CustomOffcanvas, OffcanvasHeader, OffcanvasBody } from "./CustomOffcanvas";
 import { useBandContext } from "../context/useBandContext";
-import { NAV_LINKS, isNavLinkActive } from "./navLinks";
+import { NAV_LINKS, hidesBottomNav, isNavLinkActive } from "./navLinks";
+import { BottomNav } from "./navigation/BottomNav";
 import { theme } from "../theme";
 
 const DESKTOP_NAV_LINKS = NAV_LINKS.filter((link) => !link.offcanvasOnly);
+/** The drawer opened from the bottom bar's More: what the tabs don't cover. */
+const MORE_NAV_LINKS = NAV_LINKS.filter((link) => !link.bottomTab);
 
 interface AppNavbarProps {
   mode: "light" | "dark";
@@ -21,13 +24,31 @@ interface AppNavbarProps {
 
 export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
+  // Which button opened the drawer: the hamburger (every link) or the bottom
+  // bar's More (only the links the tabs don't cover).
+  const [drawer, setDrawer] = useState<"menu" | "more" | null>(null);
+  const isOpen = drawer !== null;
+  const closeDrawer = () => setDrawer(null);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const location = useLocation();
   const { selectedBand, user, setShowBandSelector } = useBandContext();
   const navigate = useNavigate();
 
-  const toggleNavbar = () => setIsOpen((open) => !open);
+  const toggleNavbar = () => setDrawer((open) => (open ? null : "menu"));
+  const toggleMore = () => setDrawer((open) => (open === "more" ? null : "more"));
+
+  // Phones get the bottom bar for a known user (session or offline-cached),
+  // except where it would get in the way (spec app-navigation.md decision 4).
+  const showBottomNav = !!user && !hidesBottomNav(location.pathname);
+  const drawerLinks = drawer === "more" ? MORE_NAV_LINKS : NAV_LINKS;
+
+  // `--app-bottom-nav` (design-tokens.css) makes room for the bar below md.
+  useEffect(() => {
+    if (!showBottomNav) return;
+    const root = document.documentElement;
+    root.setAttribute("data-app-nav", "bottom");
+    return () => root.removeAttribute("data-app-nav");
+  }, [showBottomNav]);
 
   return (
     <>
@@ -91,7 +112,7 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
             <AuthButton compact />
           </DesktopNavActions>
 
-          <StyledNavbarToggler onClick={toggleNavbar} aria-label="Toggle navigation">
+          <StyledNavbarToggler onClick={toggleNavbar} aria-label="Toggle navigation" $hideOnPhone={showBottomNav}>
             <i className={isOpen ? "bi bi-x-lg" : "bi bi-list"}></i>
           </StyledNavbarToggler>
         </NavbarContainer>
@@ -99,10 +120,10 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
 
       <CustomOffcanvas
         isOpen={isOpen}
-        onClose={toggleNavbar}
+        onClose={closeDrawer}
         mode={mode}
       >
-        <OffcanvasHeader onClose={toggleNavbar} mode={mode}>
+        <OffcanvasHeader onClose={closeDrawer} mode={mode}>
           <Logo size={28} variant="full" theme={mode} />
         </OffcanvasHeader>
         <OffcanvasBody mode={mode}>
@@ -117,7 +138,7 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
                   size="sm"
                   onClick={() => {
                     navigate(`/bands/${selectedBand.id}/settings`);
-                    setIsOpen(false);
+                    closeDrawer();
                   }}
                   aria-label={t('nav.bandSettings')}
                   title={t('nav.bandSettings')}
@@ -128,14 +149,14 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
             </MobileBandInfo>
           )}
           <StyledNav navbar>
-            {NAV_LINKS.map((link) => (
+            {drawerLinks.map((link) => (
               <NavItem key={link.to}>
                 <StyledNavLink
                   as={Link}
                   to={link.to}
                   $active={isNavLinkActive(link, location.pathname)}
                   $mode={mode}
-                  onClick={() => setIsOpen(false)}
+                  onClick={closeDrawer}
                 >
                   <i className={`bi ${link.icon}`}></i>
                   <span>{t(link.labelKey)}</span>
@@ -162,10 +183,12 @@ export const AppNavbar: FC<AppNavbarProps> = ({ mode, onToggleMode }) => {
             </ThemeToggleButton>
             {/* Flat account rows, not a nested dropdown: a floating menu at the
                 drawer's bottom opened below the viewport. */}
-            <AuthButton variant="inline" onAction={() => setIsOpen(false)} />
+            <AuthButton variant="inline" onAction={closeDrawer} />
           </NavActions>
         </OffcanvasBody>
       </CustomOffcanvas>
+
+      {showBottomNav && <BottomNav onMore={toggleMore} moreOpen={drawer === "more"} />}
     </>
   );
 };
@@ -225,7 +248,7 @@ const MobileLogo = styled(Link)`
   }
 `;
 
-const StyledNavbarToggler = styled.button`
+const StyledNavbarToggler = styled.button<{ $hideOnPhone: boolean }>`
   display: none;
   background: transparent;
   border: 1px solid var(--color-border);
@@ -250,6 +273,15 @@ const StyledNavbarToggler = styled.button`
   @media (max-width: ${theme.breakpoints.lgDown}) {
     display: flex;
   }
+
+  /* Phones with the bottom bar open the drawer from its More tab. */
+  ${(props) =>
+    props.$hideOnPhone &&
+    `
+    @media (max-width: ${theme.breakpoints.mdDown}) {
+      display: none;
+    }
+  `}
 `;
 
 const BandSwitcherTriggerWrapper = styled.div`

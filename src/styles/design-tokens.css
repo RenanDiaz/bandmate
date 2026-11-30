@@ -313,3 +313,19 @@
   border-color: var(--color-border);
   margin: var(--space-2) 0;
 }
+
+/* ============================================
+   APP CHROME (docs/specs/app-navigation.md)
+   Room the fixed navigation takes, for the page, toasts and prompts.
+   AppNavbar sets data-app-nav="bottom" while the phone bottom bar is shown;
+   56px is BOTTOM_NAV_HEIGHT in src/components/navigation/BottomNav.tsx.
+   ============================================ */
+:root {
+  --app-bottom-nav: 0px;
+}
+
+@media (max-width: 767.98px) {
+  :root[data-app-nav="bottom"] {
+    --app-bottom-nav: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+}

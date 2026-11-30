@@ -74,6 +74,8 @@ const AppWrapper = styled.div`
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* The phone bottom bar is fixed: the last row (and the footer) scroll clear of it. */
+  padding-bottom: var(--app-bottom-nav, 0px);
 `;
 
 const MainContent = styled.main`

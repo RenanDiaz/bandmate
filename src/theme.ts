@@ -195,6 +195,8 @@ export const theme = {
     xs: '0',
     sm: '576px',
     md: '768px',
+    // Upper bound of "below md" for max-width queries (phones: bottom bar).
+    mdDown: '767.98px',
     lg: '992px',
     // Upper bound of "below lg" for max-width queries: Bootstrap's lg starts
     // at min-width 992px, so max-width 992px would overlap it at exactly 992.
