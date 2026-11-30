@@ -59,6 +59,7 @@ docs/
 - [specs/member-names.md](specs/member-names.md) — members by nickname → name → email, per-band nicknames (owner sets anyone's, each member their own), a name for email accounts (one phase, one PR; implemented, validation pending)
 - [specs/sheet-music-management.md](specs/sheet-music-management.md) — sheet music management: PDF badges and "missing my instrument" filter in the library, rename / re-tag / replace a PDF keeping timings and preferences, several PDFs at once, band-wide import matched by title (two phases, four PRs; implemented, manual validation pending)
 - [specs/copy-songs-between-bands.md](specs/copy-songs-between-bands.md) — copy songs between your own bands: suggestions while adding a song (lyrics, chords, key, tempo), duplicate warning, bulk copy from another band; fill a song the band already has from the edit modal, copy its sheet music; never other bands' songs (four phases, six PRs; implemented, manual validation pending)
+- [specs/venue-suggestions.md](specs/venue-suggestions.md) — venue and rehearsal-place suggestions: places the band already used, suggested while typing a show's venue (fills the address) or a rehearsal's location; derived from history, no new table (one phase, one PR; draft)
 
 ## Research
 - [research/external-apis.md](research/external-apis.md) — Setlist.fm, Songstats and other APIs (Nov 2025)

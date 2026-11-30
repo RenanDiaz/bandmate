@@ -223,6 +223,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/member-names.md](docs/specs/member-names.md) — spec (implemented, validation pending): member names and per-band nicknames
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) — spec (implemented, validation pending): sheet music management (library badges and filters, edit and replace a PDF, multi-upload, band import matched by title)
 - [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy, fill an existing song)
+- [docs/specs/venue-suggestions.md](docs/specs/venue-suggestions.md) — spec (draft): venue and rehearsal-place suggestions
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
 - [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (implemented): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard
