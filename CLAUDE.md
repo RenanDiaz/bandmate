@@ -62,7 +62,7 @@ app would not start offline). If it fires, look at `globPatterns`,
 
 ```
 src/
-├── components/        # React components (views, modals, forms); AppNavbar = the header (see "Header")
+├── components/        # React components (views, modals, forms); AppNavbar = the header, navigation/BottomNav = the phone tab bar (see "Header")
 ├── context/           # React Context: BandContext (global state), ToastContext (notifications; context + types in `toast.ts`, value stable so `useToast()` is safe in effect deps), offlineAuthController (auth modes), offlineDownloadController (running offline download + results)
 ├── hooks/             # Custom hooks (useSetlistPerformanceData + performanceDataController, performanceTarget, performanceDataSource, snapshotPerformanceDataSource, songPerformanceDataSource, usePerformItems; useShowClock, usePerformanceSync, useLocalBackingTracks, useOnlineStatus, useOfflineDownload, useOfflineStartup, useOfflineUpdateCheck, useSetlistTextExport, useInputCapabilities, usePickerState, useSortableSensors, useOpenInBand, useBandFromQuery, useLatest, useSheetSwipe, useOtherBandsSongMatches)
 ├── i18n/              # i18next setup + locales/{en,es}.json
@@ -150,6 +150,22 @@ rule lives only in `isNavLinkActive`. The desktop layout starts at `lg`
 never `lg`, or both layouts apply at exactly 992 px. Home is offcanvas-only
 (the logo is the home link on desktop). About is not a nav link: it is
 reached from the footer and the user menu.
+
+**Phone bottom bar** (`src/components/navigation/BottomNav.tsx`,
+[docs/specs/app-navigation.md](docs/specs/app-navigation.md) Phase 1): below
+`md` (768 px), for a known user (`session` or `offline-cached`), Home ·
+Songs · Setlists · Shows (the `bottomTab` entries of `NAV_LINKS`) · More.
+`activeBottomTab(pathname)` picks the highlighted tab (any other route →
+More); More opens the same drawer with only the non-tab links, band, theme
+and account (the hamburger, hidden below `md` while the bar shows, opens it
+with every link). `hidesBottomNav(pathname)` drops the bar on perform, print
+and the setlist editor (its Save footer, and Cancel's "Discard your
+changes?"). While it shows, `AppNavbar` sets `data-app-nav="bottom"` on
+`<html>`, which gives `--app-bottom-nav` (bar + safe area, else `0px`,
+`src/styles/design-tokens.css`) a value: `App`'s wrapper pads by it and
+toasts and `PwaReloadPrompt` float above it. Anything new fixed to the
+bottom of the screen uses the same variable. Phone-only max-width queries
+use `theme.breakpoints.mdDown` (767.98 px), like `lgDown`.
 
 ### Data Flow
 
@@ -1149,7 +1165,7 @@ Index: [docs/README.md](docs/README.md).
 - [docs/specs/setlist-builder.md](docs/specs/setlist-builder.md) - Spec (implemented and validated, Phases 1–3): setlist builder — song picker with play history, filters and multi-select, touch reordering, target duration, templates, copy, candidates (3 phases, 4 PRs, no AI; §11 documents the unscheduled AI follow-up)
 - [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) - Spec (implemented, manual validation pending): medleys — consecutive songs grouped into one named entry, rendering-only (1 phase, 1 PR; fragments are v2)
 - [docs/specs/app-header.md](docs/specs/app-header.md) - Spec (implemented and validated): lighter app header — About out of the nav (footer + user menu), one link list for desktop and offcanvas, desktop layout from `lg`, compact user button (1 phase, 1 PR)
-- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) - Spec (draft): side and bottom navigation — bottom tab bar on phones (Home · Songs · Setlists · Shows · More), a labelled rail from 768 px (iPad portrait), a collapsible sidebar from 1280 px, top header only when logged out (2 phases, 3 PRs)
+- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) - Spec (Phase 1 implemented, manual validation pending; Phase 2 not started): side and bottom navigation — bottom tab bar on phones (Home · Songs · Setlists · Shows · More), a labelled rail from 768 px (iPad portrait), a collapsible sidebar from 1280 px, top header only when logged out (2 phases, 3 PRs)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) - Spec (implemented, validated except AC6 as guest, AC8 and AC9): my upcoming events — shows and rehearsals of every band on the dashboard, one tap selects the band and opens the event or its setlist (1 phase, 4 PRs)
 - [docs/specs/show-clock.md](docs/specs/show-clock.md) - Spec (implemented, validated except AC4–AC6 and AC10, which need a real backing track): show clock in performance mode — started by the first song's backing track or by hand, Stop / Resume / Reset for soundchecks (1 phase, 1 PR)
 - [docs/specs/member-sign-in-help.md](docs/specs/member-sign-in-help.md) - Spec (implemented and validated): email a member how to sign in — owner-only button in the member list, Edge Function naming the account / button they use, per-recipient rate limit (1 phase, 1 PR)

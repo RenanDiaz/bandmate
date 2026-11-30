@@ -47,7 +47,7 @@ docs/
 
 ## Header and personal agenda (2026-09-27)
 - [specs/app-header.md](specs/app-header.md) — lighter app header: About out of the nav (footer + user menu), one link list, desktop from `lg`, compact user button (one phase, one PR; implemented and validated)
-- [specs/app-navigation.md](specs/app-navigation.md) — side and bottom navigation: bottom tab bar on phones, labelled rail from 768 px (iPad portrait), collapsible sidebar from 1280 px (two phases, three PRs; draft)
+- [specs/app-navigation.md](specs/app-navigation.md) — side and bottom navigation: bottom tab bar on phones, labelled rail from 768 px (iPad portrait), collapsible sidebar from 1280 px (two phases, three PRs; Phase 1 implemented, manual validation pending)
 - [specs/my-upcoming-events.md](specs/my-upcoming-events.md) — my upcoming events: shows and rehearsals of every band on the dashboard, one tap opens the event in its band (one phase, four PRs; implemented; validated except AC6 as guest, AC8 and AC9)
 
 ## Notifications (2026-09-27)

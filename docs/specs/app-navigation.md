@@ -1,6 +1,7 @@
 # Spec: Side and bottom navigation
 
-> **Status:** draft · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PR 1.1), manual validation pending;
+> Phase 2 not started · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿Cómo verías mover el navbar a un menú lateral a la
 > izquierda? … ¿Cómo quedaría en mobile? … ¿Cómo quedaría para el iPad, sobre
 > todo en portrait?"
@@ -9,6 +10,24 @@
 > screens; the top header stays only for the logged-out pages. Two phases,
 > three PRs (§9). Phase 1 can ship alone; Phase 2 can be postponed or dropped
 > without undoing it.
+
+## Changelog
+
+- **2026-11-29 — PR 1.1, choices made while implementing.**
+  1. *More vs hamburger.* The drawer remembers which button opened it:
+     More lists only the links the tabs don't cover (Rehearsals, Requests);
+     the hamburger keeps every link. The hamburger is hidden below `md` only
+     while the bar shows, so the editor and print routes on a phone still
+     have it.
+  2. *Breakpoint.* `theme.breakpoints.mdDown` (`767.98px`) is new, for the
+     phone-only queries; the bar itself hides with `min-width: md`.
+  3. *Room for the bar.* `AppWrapper` (not `MainContent`) pads by
+     `--app-bottom-nav`, so the footer on `/about` clears the bar too.
+     `index.html` has no `viewport-fit=cover`, so the safe-area inset is 0
+     today; the `env()` term stays for when it is added.
+  4. *Tests.* AC1–AC3 live in `src/components/__tests__/AppNavbar.test.tsx`
+     (next to the drawer they check), not in separate `navLinks` /
+     `BottomNav` files (§5).
 
 This is a design, not code. Signatures are the contract; no bodies here.
 It replaces the signed-in layout of [app-header.md](app-header.md) (one-line

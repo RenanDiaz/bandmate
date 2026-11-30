@@ -22,6 +22,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 - Email invitations with roles: owner, admin, member, guest
 - Email a member how to sign in (which account and button they use, plus the link) from the member list
 - Members appear by name (from Google) with their photo, or by a per-band nickname the owner assigns or each member sets; email accounts can set their name from the account menu
+- On phones, a bottom tab bar (Home, Songs, Setlists, Shows, More) puts every section one tap away; More holds Rehearsals, Requests, the band and the account
 
 **Songs**
 - Song library with key, tempo, lyrics, chords and popularity
@@ -222,7 +223,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) — spec (implemented, validation pending): sheet music management (library badges and filters, edit and replace a PDF, multi-upload, band import matched by title)
 - [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy, fill an existing song)
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
-- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (draft): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
+- [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (Phase 1 implemented): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard
 - [docs/specs/band-push-notifications.md](docs/specs/band-push-notifications.md) — spec (implemented and validated): band push notifications for new shows, rehearsals and setlists, moved / cancelled shows and rehearsals, and band invitations
 - [migrations/README.md](migrations/README.md) — migrations

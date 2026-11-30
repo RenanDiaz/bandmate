@@ -53,7 +53,8 @@ export const PwaReloadPrompt: FC = () => {
 
 const Banner = styled.div`
   position: fixed;
-  bottom: ${theme.space[4]};
+  /* Above the phone bottom bar when it is shown (design-tokens.css). */
+  bottom: calc(${theme.space[4]} + var(--app-bottom-nav, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: ${theme.zIndex.tooltip + 20};
