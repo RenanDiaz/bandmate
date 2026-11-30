@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import styled, { css } from "styled-components";
 import { AuthButton } from "../../AuthButton";
+import { AccountShortcuts } from "./AccountShortcuts";
 import { BandAvatar } from "../BandAvatar";
 import { BandSwitcher } from "../BandSwitcher";
 import { Logo } from "../Logo";
@@ -15,6 +16,13 @@ import { theme } from "../../theme";
 
 /** From here the sidebar can be expanded (spec app-navigation.md §1.1). */
 export const SIDEBAR_MIN_WIDTH = "1280px";
+/**
+ * From here the expanded sidebar lays out the account section
+ * (`AccountShortcuts`) instead of keeping it in the menu: logo, band, the
+ * links and the section take ≈ 760 px. A 1366 × 768 laptop (≈ 650 px in the
+ * browser) keeps the menu.
+ */
+export const ACCOUNT_SECTION_MIN_HEIGHT = "800px";
 const RAIL_WIDTH = "80px";
 const SIDEBAR_WIDTH = "240px";
 
@@ -29,6 +37,8 @@ interface SideNavProps {
  * 1279 px, a 240 px sidebar from 1280 px that the user can collapse to the
  * rail (per device). It replaces the top header there; `App` renders it for a
  * known user and CSS hides it below `md`, where the bottom bar takes over.
+ * Expanded and at least `ACCOUNT_SECTION_MIN_HEIGHT` tall, the user menu's
+ * everyday rows show as a section above the account button.
  */
 export const SideNav: FC<SideNavProps> = ({ mode, onToggleMode }) => {
   const { t } = useTranslation();
@@ -37,7 +47,9 @@ export const SideNav: FC<SideNavProps> = ({ mode, onToggleMode }) => {
   const wideScreen = useMediaQuery(`(min-width: ${SIDEBAR_MIN_WIDTH})`);
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+  const tallScreen = useMediaQuery(`(min-height: ${ACCOUNT_SECTION_MIN_HEIGHT})`);
   const expanded = wideScreen && !collapsed;
+  const accountSection = expanded && tallScreen;
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {
@@ -102,18 +114,22 @@ export const SideNav: FC<SideNavProps> = ({ mode, onToggleMode }) => {
       </Links>
 
       <Bottom>
-        <ActionButton
-          type="button"
-          $expanded={expanded}
-          onClick={onToggleMode}
-          aria-label={expanded ? undefined : themeLabel}
-          title={expanded ? undefined : themeLabel}
-        >
-          <i className={`bi ${mode === "dark" ? "bi-sun-fill" : "bi-moon-fill"}`} aria-hidden="true"></i>
-          {expanded && <span>{themeLabel}</span>}
-        </ActionButton>
+        {accountSection ? (
+          <AccountShortcuts mode={mode} onToggleMode={onToggleMode} />
+        ) : (
+          <ActionButton
+            type="button"
+            $expanded={expanded}
+            onClick={onToggleMode}
+            aria-label={expanded ? undefined : themeLabel}
+            title={expanded ? undefined : themeLabel}
+          >
+            <i className={`bi ${mode === "dark" ? "bi-sun-fill" : "bi-moon-fill"}`} aria-hidden="true"></i>
+            {expanded && <span>{themeLabel}</span>}
+          </ActionButton>
+        )}
         <AccountSlot $expanded={expanded}>
-          <AuthButton compact={!expanded} placement="above" />
+          <AuthButton compact={!expanded} placement="above" hideShortcuts={accountSection} />
         </AccountSlot>
         {wideScreen && (
           <ActionButton

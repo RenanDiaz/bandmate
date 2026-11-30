@@ -71,6 +71,17 @@
      query), so jsdom, which ignores media queries, renders it for tests.
   6. *No band settings button* in the side navigation, same as the old
      desktop header; the band switcher's gear and the dashboard reach it.
+- **2026-11-30 — Account section in the sidebar (after PR 2.2).** On a
+  tall window the expanded sidebar had ≈ 320 px of empty space between the
+  links and the account button, while everyday settings sat one click away
+  in the account menu. Expanded and at least 800 px tall, the sidebar now
+  shows them as a section of its own above the account button ("Account":
+  offline setlists, notifications, language, theme, About, check for
+  updates), in 13 px dimmer rows with no active background so it doesn't
+  read as navigation, and the menu keeps who is signed in, Your name and
+  Sign out. Sign out stays behind the menu on purpose: it wipes the offline
+  copies. The rail, a collapsed sidebar and windows under 800 px tall
+  (a 1366 × 768 laptop) keep everything in the menu.
 - **2026-11-30 — Fix after the first iPhone check (AC4).** The bar sat
   under the home indicator and looked short: `index.html` lacked
   `viewport-fit=cover`, so iOS reported `env(safe-area-inset-bottom)` as 0

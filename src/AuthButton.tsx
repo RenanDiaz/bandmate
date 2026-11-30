@@ -10,8 +10,8 @@ import { performUserSignOut } from "./context/offlineAuthController";
 import { useBandContext } from "./context/useBandContext";
 import { useToast } from "./context/useToast";
 import { signOutEverywhereOrLocally } from "./lib/authSession";
-import { getPwaUpdater } from "./lib/pwaUpdates";
-import { unsubscribeThisDevice, updateThisDeviceLocale } from "./lib/pushSupport";
+import { unsubscribeThisDevice } from "./lib/pushSupport";
+import { useAccountActions } from "./hooks/useAccountActions";
 import { openNotificationSettings } from "./components/notifications/notificationSettingsStore";
 import { openAccountName } from "./components/account/accountNameStore";
 import { accountName, avatarUrl, initialsOf, isGoogleAccount } from "./utils/memberNames";
@@ -55,10 +55,21 @@ interface AuthButtonProps {
    * width when expanded, and shows the avatar alone when `compact`).
    */
   placement?: "below" | "above";
+  /**
+   * The side navigation shows the everyday rows itself (`AccountShortcuts`):
+   * the menu then keeps only the account (who, Your name, Sign out).
+   */
+  hideShortcuts?: boolean;
 }
 
-export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction, compact = false, placement = "below" }) => {
-  const { t, i18n } = useTranslation();
+export const AuthButton: FC<AuthButtonProps> = ({
+  variant = "dropdown",
+  onAction,
+  compact = false,
+  placement = "below",
+  hideShortcuts = false,
+}) => {
+  const { t } = useTranslation();
   // The context's user, not a second getSession(): offline that call can take
   // ≈25 s, and the navbar must agree with the rest of the app (spec §7.1).
   const { user, authMode, isCheckingAuth, isOnline } = useBandContext();
@@ -68,17 +79,9 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
   // the avatar falls back to initials; another URL gets its own try.
   const [brokenPhotoUrl, setBrokenPhotoUrl] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const inline = variant === "inline";
-
-  const changeLanguage = (lng: string) => {
-    i18n.changeLanguage(lng);
-    // Pushes are written in the subscription's language: follow the app's.
-    if (authMode === "session") {
-      updateThisDeviceLocale(lng).catch((error) => console.warn("Push locale update failed:", error));
-    }
-  };
+  const { language, changeLanguage, checkForUpdate: runUpdateCheck, checkingUpdate } = useAccountActions();
 
   const redirectToLogin = useCallback(() => {
     window.location.href = "/login";
@@ -103,37 +106,12 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
     onAction?.();
   }, [toast, t, onAction]);
 
-  // An installed iOS app has no reload gesture: this is how its user asks for
-  // the new version without killing the app.
   const checkForUpdate = useCallback(async () => {
-    setCheckingUpdate(true);
-    try {
-      const updater = getPwaUpdater();
-      const result = await updater.checkForUpdate();
-      switch (result) {
-        case "update-ready":
-          toast.info(t("pwa.updating"));
-          updater.applyUpdate();
-          return;
-        case "up-to-date":
-          toast.success(t("pwa.upToDate"));
-          break;
-        case "offline":
-          toast.warning(t("pwa.checkNeedsConnection"));
-          break;
-        case "unsupported":
-          window.location.reload();
-          return;
-        case "error":
-          toast.error(t("pwa.checkFailed"));
-          break;
-      }
-    } finally {
-      setCheckingUpdate(false);
-    }
+    // A ready version reloads the page: nothing to close.
+    if (await runUpdateCheck()) return;
     setShowUserMenu(false);
     onAction?.();
-  }, [toast, t, onAction]);
+  }, [runUpdateCheck, onAction]);
 
   // Dropdown only: close on Escape and on a click outside the menu.
   useEffect(() => {
@@ -203,7 +181,8 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
     <UserInfoEmail>{userLabel}</UserInfoEmail>
   );
 
-  const items = (
+  // The everyday rows; the side navigation can show them itself (hideShortcuts).
+  const shortcutItems = (
     <>
       <LanguageSection $inline={inline}>
         <LanguageLabel $inline={inline}>
@@ -212,15 +191,15 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
         </LanguageLabel>
         <LanguageButtons role="group" aria-label={t('settings.language')}>
           <LanguageButton
-            $active={i18n.language === 'en' || i18n.language.startsWith('en-')}
-            aria-pressed={i18n.language === 'en' || i18n.language.startsWith('en-')}
+            $active={language === 'en'}
+            aria-pressed={language === 'en'}
             onClick={() => changeLanguage('en')}
           >
             EN
           </LanguageButton>
           <LanguageButton
-            $active={i18n.language === 'es' || i18n.language.startsWith('es-')}
-            aria-pressed={i18n.language === 'es' || i18n.language.startsWith('es-')}
+            $active={language === 'es'}
+            aria-pressed={language === 'es'}
             onClick={() => changeLanguage('es')}
           >
             ES
@@ -254,6 +233,12 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
         <i className="bi bi-info-circle"></i>
         <span>{t('nav.about')}</span>
       </MenuItem>
+    </>
+  );
+
+  const items = (
+    <>
+      {!hideShortcuts && shortcutItems}
       {canEditName && (
         <MenuItem
           $inline={inline}
@@ -268,7 +253,7 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
         </MenuItem>
       )}
       {/* Reads and writes the server: session and online only (spec §2.1). */}
-      {authMode === "session" && isOnline && (
+      {!hideShortcuts && authMode === "session" && isOnline && (
         <MenuItem
           $inline={inline}
           onClick={() => {
@@ -281,19 +266,21 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
           <span>{t("notifications.menuItem")}</span>
         </MenuItem>
       )}
-      <MenuItem $inline={inline} onClick={checkForUpdate} disabled={checkingUpdate}>
-        {checkingUpdate ? (
-          <>
-            <Spinner size="sm" />
-            <span>{t('pwa.checking')}</span>
-          </>
-        ) : (
-          <>
-            <i className="bi bi-arrow-repeat"></i>
-            <span>{t('pwa.checkForUpdates')}</span>
-          </>
-        )}
-      </MenuItem>
+      {!hideShortcuts && (
+        <MenuItem $inline={inline} onClick={checkForUpdate} disabled={checkingUpdate}>
+          {checkingUpdate ? (
+            <>
+              <Spinner size="sm" />
+              <span>{t('pwa.checking')}</span>
+            </>
+          ) : (
+            <>
+              <i className="bi bi-arrow-repeat"></i>
+              <span>{t('pwa.checkForUpdates')}</span>
+            </>
+          )}
+        </MenuItem>
+      )}
       <MenuItem $inline={inline} onClick={logout} disabled={loading}>
         {loading ? (
           <>

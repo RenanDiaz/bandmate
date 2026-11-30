@@ -58,7 +58,8 @@
     "main": "Navegación principal",
     "more": "Más",
     "collapseSidebar": "Contraer menú",
-    "expandSidebar": "Expandir menú"
+    "expandSidebar": "Expandir menú",
+    "account": "Cuenta"
   },
   "bandSwitcher": {
     "myBands": "Mis Bandas",

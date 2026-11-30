@@ -23,7 +23,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 - Email a member how to sign in (which account and button they use, plus the link) from the member list
 - Members appear by name (from Google) with their photo, or by a per-band nickname the owner assigns or each member sets; email accounts can set their name from the account menu
 - On phones, a bottom tab bar (Home, Songs, Setlists, Shows, More) puts every section one tap away; More holds Rehearsals, Requests, the band and the account
-- On tablets and computers, navigation lives on the left: a rail of labelled icons (iPads in portrait) and, from 1280 px, a sidebar you can collapse to the rail
+- On tablets and computers, navigation lives on the left: a rail of labelled icons (iPads in portrait) and, from 1280 px, a sidebar you can collapse to the rail; on a tall screen the sidebar also shows your account settings (offline setlists, notifications, language, theme) without opening a menu
 
 **Songs**
 - Song library with key, tempo, lyrics, chords and popularity
