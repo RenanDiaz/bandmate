@@ -345,7 +345,7 @@ const PrintContainer = styled.div`
   padding: ${theme.space[8]};
   background: white;
   color: black;
-  min-height: calc(100vh - 80px);
+  min-height: var(--app-page-min-height);
 
   @media print {
     max-width: 100%;

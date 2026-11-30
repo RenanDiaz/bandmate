@@ -450,7 +450,10 @@ const SetlistEditor: FC = () => {
   // History signals for the picker; null when either read failed (spec §3.6).
   const [bandSetlists, setBandSetlists] = useState<Setlist[] | null>(null);
   const [bandShows, setBandShows] = useState<Show[] | null>(null);
-  const capabilities = useInputCapabilities();
+  // The page decides wide vs narrow by its own width (a side navigation takes
+  // part of the viewport); CSS follows the same flag through `data-layout`.
+  const [pageElement, setPageElement] = useState<HTMLDivElement | null>(null);
+  const capabilities = useInputCapabilities(pageElement);
   const [isPickerSheetOpen, setIsPickerSheetOpen] = useState(false);
   // A picker row being dragged into the setlist, and the row it would land before.
   const [pickerDragSong, setPickerDragSong] = useState<Song | null>(null);
@@ -1047,7 +1050,7 @@ const SetlistEditor: FC = () => {
   }
 
   return (
-    <PageWrapper>
+    <PageWrapper ref={setPageElement} data-layout={capabilities.wide ? "wide" : "narrow"}>
       <Container>
         <Header>
           <HeaderLeft>
@@ -1526,11 +1529,15 @@ const SetlistEditor: FC = () => {
 
 // Styled Components
 
-/* Narrow widths (below lg, where the editor is one column). */
-const narrow = `(max-width: calc(${theme.breakpoints.lg} - 0.02px))`;
+/*
+ * Narrow layout (one column, picker in a sheet): the page under 992 px wide,
+ * decided once by useInputCapabilities(pageElement) and written on
+ * PageWrapper as data-layout, so CSS and the rendered picker always agree.
+ */
+const narrow = `[data-layout="narrow"] &`;
 
 const PageWrapper = styled.div`
-  min-height: calc(100vh - 80px);
+  min-height: var(--app-page-min-height);
   background: var(--color-bg-primary);
   padding: ${theme.space[6]} 0;
 `;
@@ -1663,7 +1670,7 @@ const EditorGrid = styled.div`
     min-width: 0;
   }
 
-  @media (max-width: ${theme.breakpoints.lg}) {
+  ${narrow} {
     grid-template-columns: 1fr;
   }
 `;
@@ -1675,11 +1682,12 @@ const SetlistPanel = styled.div`
   border-radius: ${theme.radius.lg};
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 280px);
+  /* 280px with the old ≈72px header: the header now counts on its own. */
+  max-height: calc(100vh - var(--app-top-nav, 0px) - 208px);
   overflow: hidden;
 
   /* Narrow: the setlist is the page (spec §2); the sticky footer sits below it. */
-  @media (max-width: calc(${theme.breakpoints.lg} - 0.02px)) {
+  ${narrow} {
     max-height: none;
     overflow: visible;
   }
@@ -1694,7 +1702,7 @@ const PanelHeader = styled.div`
   padding: ${theme.space[5]};
   border-bottom: 1px solid var(--color-border);
 
-  @media ${narrow} {
+  ${narrow} {
     padding: ${theme.space[4]};
   }
 `;
@@ -1718,7 +1726,7 @@ const PlanRow = styled.div`
   padding: ${theme.space[3]} ${theme.space[5]};
   border-bottom: 1px solid var(--color-border);
 
-  @media ${narrow} {
+  ${narrow} {
     padding: ${theme.space[3]} ${theme.space[4]};
   }
 `;
@@ -1738,7 +1746,7 @@ const SetlistSongsList = styled.div<{ $dropTarget?: boolean }>`
   outline-offset: -6px;
   border-radius: ${theme.radius.lg};
 
-  @media ${narrow} {
+  ${narrow} {
     padding: ${theme.space[3]};
     gap: ${theme.space[2]};
   }
@@ -1854,7 +1862,7 @@ const SetlistSongCard = styled.div<{ $isDragging?: boolean }>`
     border-color: ${theme.colors.brand.primary};
   }
 
-  @media ${narrow} {
+  ${narrow} {
     padding: ${theme.space[3]};
     column-gap: ${theme.space[2]};
     grid-template-areas:
@@ -1956,7 +1964,7 @@ const SongTitle = styled.div`
   white-space: nowrap;
 
   /* Narrow: up to two lines rather than "Pies D…". */
-  @media ${narrow} {
+  ${narrow} {
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -2065,7 +2073,7 @@ const ActionButton = styled.button<{ $variant?: "delete"; $wideOnly?: boolean }>
   }
 
   /* Narrow: Remove stays in the ⋮ menu; the row keeps room for the title. */
-  @media ${narrow} {
+  ${narrow} {
     ${(props) => (props.$wideOnly ? "display: none;" : "")}
   }
 `;
@@ -2268,7 +2276,7 @@ const AddItemBar = styled.div`
    * Narrow: one row. Add songs takes the room; Add item shows a short label
    * and Optimize only its icon (both keep the full name as aria-label).
    */
-  @media ${narrow} {
+  ${narrow} {
     flex-wrap: nowrap;
     gap: ${theme.space[2]};
     padding: ${theme.space[3]};
@@ -2288,7 +2296,7 @@ const AddItemDropdownWrapper = styled.div`
   flex: 1;
   min-width: 160px;
 
-  @media ${narrow} {
+  ${narrow} {
     flex: none;
     min-width: 0;
   }
@@ -2325,7 +2333,7 @@ const AddItemButton = styled.button`
     margin-left: auto;
   }
 
-  @media ${narrow} {
+  ${narrow} {
     min-height: 44px;
     padding: ${theme.space[2]} ${theme.space[3]};
     white-space: nowrap;
@@ -2353,7 +2361,7 @@ const AddItemMenu = styled.div`
   box-shadow: var(--shadow-lg);
 
   /* Narrow: the trigger is compact; open leftwards at a readable width. */
-  @media ${narrow} {
+  ${narrow} {
     left: auto;
     min-width: 200px;
   }
@@ -2414,7 +2422,7 @@ const OptimizeButton = styled.button`
     cursor: not-allowed;
   }
 
-  @media ${narrow} {
+  ${narrow} {
     flex-shrink: 0;
     justify-content: center;
     width: 44px;

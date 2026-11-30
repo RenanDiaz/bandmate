@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { theme } from "../theme";
 
 /**
  * What the current input and width allow (setlist builder, spec §2). Width
- * decides the layout (`wide` = the `lg` breakpoint); input decides the
- * affordances. Detected with media queries, never the user agent: an iPad
+ * decides the layout (`wide` = at least the `lg` breakpoint, 992 px, of the
+ * viewport, or of `layoutElement` when given: the page's own width, so a side
+ * navigation narrows it too; app-navigation.md decision 10); input decides
+ * the affordances. Detected with media queries, never the user agent: an iPad
  * with a trackpad gets pointer affordances, and a touch laptop gets touch
  * affordances as soon as it is touched (the last pointer type wins).
  */
@@ -16,6 +18,7 @@ export interface InputCapabilities {
 
 const POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 const WIDE_QUERY = `(min-width: ${theme.breakpoints.lg})`;
+const WIDE_MIN_WIDTH = parseFloat(theme.breakpoints.lg);
 
 /** Without matchMedia (tests, old browsers): a wide pointer device, today's behaviour. */
 const FALLBACK: InputCapabilities = { hover: true, finePointer: true, wide: true };
@@ -25,10 +28,16 @@ function matches(query: string, fallback: boolean): boolean {
   return window.matchMedia(query).matches;
 }
 
-/** matchMedia("(hover: hover) and (pointer: fine)") + the lg breakpoint; live. */
-export function useInputCapabilities(): InputCapabilities {
+/**
+ * matchMedia("(hover: hover) and (pointer: fine)") + the lg breakpoint; live.
+ * With `layoutElement` (and ResizeObserver), `wide` follows that element's
+ * width instead of the viewport's; without either, the media query.
+ */
+export function useInputCapabilities(layoutElement?: HTMLElement | null): InputCapabilities {
   const [pointerMedia, setPointerMedia] = useState(() => matches(POINTER_QUERY, FALLBACK.hover));
-  const [wide, setWide] = useState(() => matches(WIDE_QUERY, FALLBACK.wide));
+  const [mediaWide, setWide] = useState(() => matches(WIDE_QUERY, FALLBACK.wide));
+  // null until the element is measured (or when it can't be).
+  const [elementWide, setElementWide] = useState<boolean | null>(null);
   // null until the first pointerdown; then the type of the last one.
   const [lastPointer, setLastPointer] = useState<"touch" | "fine" | null>(null);
 
@@ -48,6 +57,22 @@ export function useInputCapabilities(): InputCapabilities {
     };
   }, []);
 
+  // Measured before paint, so the first frame already has the right layout.
+  useLayoutEffect(() => {
+    if (!layoutElement || typeof ResizeObserver === "undefined") {
+      setElementWide(null);
+      return;
+    }
+    const update = (width: number) => setElementWide(width >= WIDE_MIN_WIDTH);
+    update(layoutElement.getBoundingClientRect().width);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(layoutElement);
+    return () => observer.disconnect();
+  }, [layoutElement]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPointerDown = (event: PointerEvent) => {
@@ -59,5 +84,5 @@ export function useInputCapabilities(): InputCapabilities {
   }, []);
 
   const pointer = lastPointer === null ? pointerMedia : lastPointer === "fine";
-  return { hover: pointer, finePointer: pointer, wide };
+  return { hover: pointer, finePointer: pointer, wide: elementWide ?? mediaWide };
 }

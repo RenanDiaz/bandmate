@@ -59,12 +59,10 @@ export const ReorderToolbar: FC<ReorderToolbarProps> = ({
 
 // Styled Components
 
-// The navbar is sticky and ≈72px tall (see ViewContainer's min-height).
-const NAVBAR_HEIGHT = "72px";
-
 const Toolbar = styled.div`
   position: sticky;
-  top: calc(${NAVBAR_HEIGHT} + ${theme.space[2]});
+  /* Below the sticky header (its measured height, design-tokens.css). */
+  top: calc(var(--app-top-nav, 0px) + ${theme.space[2]});
   z-index: ${theme.zIndex.dropdown};
   background: var(--color-bg-secondary);
   border: 1px solid ${theme.colors.brand.primary};

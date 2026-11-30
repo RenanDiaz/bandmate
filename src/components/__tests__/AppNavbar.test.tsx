@@ -159,3 +159,13 @@ describe("AppNavbar bottom bar (app-navigation AC3)", () => {
     expect(document.documentElement.hasAttribute("data-app-nav")).toBe(false);
   });
 });
+
+describe("AppNavbar header height (app-navigation PR 2.1)", () => {
+  it("writes --app-top-nav while mounted and removes it on unmount", () => {
+    const { unmount } = renderApp(<AppNavbar mode="dark" onToggleMode={vi.fn()} />, { ctx: signedIn });
+    // jsdom has no layout: the value is 0px, but it is the measured one.
+    expect(document.documentElement.style.getPropertyValue("--app-top-nav")).toBe("0px");
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--app-top-nav")).toBe("");
+  });
+});

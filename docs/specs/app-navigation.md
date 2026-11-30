@@ -1,7 +1,7 @@
 # Spec: Side and bottom navigation
 
 > **Status:** Phase 1 implemented (PR 1.1), manual validation pending;
-> Phase 2 not started · **Created:** 2026-11-29 · **Owner:** Renán Díaz
+> Phase 2 in progress (PR 2.1 implemented, PR 2.2 not started) · **Created:** 2026-11-29 · **Owner:** Renán Díaz
 > **Origin:** "¿Cómo verías mover el navbar a un menú lateral a la
 > izquierda? … ¿Cómo quedaría en mobile? … ¿Cómo quedaría para el iPad, sobre
 > todo en portrait?"
@@ -28,6 +28,30 @@
   4. *Tests.* AC1–AC3 live in `src/components/__tests__/AppNavbar.test.tsx`
      (next to the drawer they check), not in separate `navLinks` /
      `BottomNav` files (§5).
+- **2026-11-30 — PR 2.1, choices made while implementing.**
+  1. *`--app-top-nav` is measured, not a constant.* The header is 71 px on
+     desktop, 65 px with the hamburger (768–991) and 53 px on a phone with
+     the bottom bar, so `AppNavbar` writes its real height with a
+     ResizeObserver (and removes it on unmount, which is how Phase 2 will
+     zero it). `ReorderToolbar`'s hard-coded 72 px goes.
+  2. *`--app-page-min-height`* = `100vh − --app-top-nav − --app-bottom-nav`
+     replaces the fifteen `calc(100vh - 80px)` (§0 counted nine; About,
+     Privacy, Terms, BandSettings, BandSelector and the printable setlist
+     had it too). On phones it also ends the 56 px of needless scroll
+     Phase 1 added to short pages. The editor's panel keeps its old room:
+     `100vh − --app-top-nav − 208px` (was `100vh − 280px` with a 72 px header).
+  3. *No container query in the editor (decision 10, changed).* `wide` is
+     JS state too (inline picker vs `PickerSheet`), so CSS alone could
+     disagree with what is rendered; and `container-type` makes the element
+     a containing block for `position: fixed` children (dnd-kit's
+     `DragOverlay` sits inside). Instead `useInputCapabilities(pageElement)`
+     measures the page with a ResizeObserver before paint and the editor
+     writes the result as `data-layout`; its styles use
+     `[data-layout="narrow"] &`. Without ResizeObserver (jsdom) it falls back
+     to the viewport query. The threshold stays 992 px of page width, so
+     nothing changes without a side navigation (checked at 991, 992 and
+     1280); whether ≈ 950 px of content (iPad Pro 13" portrait with the
+     rail) deserves two columns is decided in PR 2.2, where it can be seen.
 
 This is a design, not code. Signatures are the contract; no bodies here.
 It replaces the signed-in layout of [app-header.md](app-header.md) (one-line

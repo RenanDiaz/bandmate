@@ -263,7 +263,7 @@ const RehearsalsView: FC<Props> = ({ user, selectedBand }) => {
 // Styled Components
 
 const PageWrapper = styled.div`
-  min-height: calc(100vh - 80px);
+  min-height: var(--app-page-min-height);
   background: var(--color-bg-primary);
   padding: ${theme.space[6]} 0;
 
