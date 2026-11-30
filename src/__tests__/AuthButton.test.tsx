@@ -254,3 +254,36 @@ describe("AuthButton account name (member-names AC5)", () => {
     expect(screen.queryByRole("button", { name: "Your name" })).toBeNull();
   });
 });
+
+describe("AuthButton avatar", () => {
+  const withPhoto = bandContext({
+    user: {
+      id: "user-a",
+      email: "ana@example.com",
+      user_metadata: { full_name: "Ana López", avatar_url: "https://lh3.googleusercontent.com/a/photo" },
+    },
+  });
+
+  it("shows the Google photo, and the initials once it fails to load", () => {
+    const { container } = renderApp(<AuthButton compact />, { ctx: withPhoto });
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://lh3.googleusercontent.com/a/photo");
+    expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
+
+    fireEvent.error(img!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("button", { name: "User menu" }).textContent).toContain("AL");
+  });
+
+  it("shows initials without a photo or with a non-https URL", () => {
+    const { container } = renderApp(<AuthButton compact />, { ctx: signedIn });
+    expect(container.querySelector("img")).toBeNull();
+    cleanup();
+
+    const http = bandContext({
+      user: { id: "user-a", email: "ana@example.com", user_metadata: { avatar_url: "http://example.com/a.png" } },
+    });
+    const second = renderApp(<AuthButton compact />, { ctx: http });
+    expect(second.container.querySelector("img")).toBeNull();
+  });
+});

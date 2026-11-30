@@ -14,7 +14,7 @@ import { getPwaUpdater } from "./lib/pwaUpdates";
 import { unsubscribeThisDevice, updateThisDeviceLocale } from "./lib/pushSupport";
 import { openNotificationSettings } from "./components/notifications/notificationSettingsStore";
 import { openAccountName } from "./components/account/accountNameStore";
-import { accountName, initialsOf, isGoogleAccount } from "./utils/memberNames";
+import { accountName, avatarUrl, initialsOf, isGoogleAccount } from "./utils/memberNames";
 
 /**
  * What user-initiated sign-out clears before signing out: the offline copies
@@ -58,6 +58,9 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
   const { user, authMode, isCheckingAuth, isOnline } = useBandContext();
   const toast = useToast();
   const [loading, setLoading] = useState(false);
+  // The photo URL that failed to load (offline: Google's host isn't cached), so
+  // the avatar falls back to initials; another URL gets its own try.
+  const [brokenPhotoUrl, setBrokenPhotoUrl] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -166,9 +169,17 @@ export const AuthButton: FC<AuthButtonProps> = ({ variant = "dropdown", onAction
   const isOfflineAccount = authMode === "offline-cached" || !user.email;
   const name = accountName(user.user_metadata);
   const userLabel = name ?? user.email ?? (authMode === "offline-cached" ? t("auth.offlineAccount") : t("auth.user"));
+  // The Google photo, like the member list; initials when there is none or it fails.
+  const photo = isOfflineAccount ? null : avatarUrl(user.user_metadata);
   const avatar = (
     <UserAvatar $inline={inline} aria-hidden="true">
-      {isOfflineAccount ? <i className="bi bi-person"></i> : initialsOf(userLabel)}
+      {isOfflineAccount ? (
+        <i className="bi bi-person"></i>
+      ) : photo && photo !== brokenPhotoUrl ? (
+        <AvatarImage src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhotoUrl(photo)} />
+      ) : (
+        initialsOf(userLabel)
+      )}
     </UserAvatar>
   );
   // Email-and-password accounts name themselves; Google sets the name of the others.
@@ -446,11 +457,19 @@ const UserAvatar = styled.div<{ $inline: boolean }>`
   font-size: ${(props) => (props.$inline ? theme.fontSizes.body : theme.fontSizes.bodySm)};
   color: white;
   flex-shrink: 0;
+  overflow: hidden;
 
   i {
     font-size: ${(props) => (props.$inline ? theme.fontSizes.h5 : theme.fontSizes.body)};
     margin: 0;
   }
+`;
+
+const AvatarImage = styled.img`
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 `;
 
 const UserEmail = styled.span`
