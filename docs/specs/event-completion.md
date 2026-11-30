@@ -1,6 +1,6 @@
 # Spec: Closing shows and rehearsals
 
-> **Status:** approved, not started · **Created:** 2026-11-30 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PR 1.1), manual validation pending; Phase 2 not started · **Created:** 2026-11-30 · **Owner:** Renán Díaz
 > **Origin:** "Marcar un ensayo o un show como completados no es intuitivo:
 > me toca ir a Shows o Ensayos, al tab Past o All, y abrir el formulario de
 > edición para cambiarlo ahí."
@@ -124,9 +124,9 @@ Phase 2:
 
 ### Migration (Phase 1): `cancel_past_event`
 
-`supabase/migrations/<ts>_cancel_past_event.sql`:
+`supabase/migrations/20261201120000_cancel_past_event.sql`:
 
-- `cancel_past_event(p_kind text, p_id uuid) RETURNS void`, **`SECURITY
+- `cancel_past_event(p_kind text, p_id uuid) RETURNS jsonb` (the updated row), **`SECURITY
   INVOKER`** (RLS decides who may update, same as the plain update), granted
   to `authenticated`. `p_kind` ∈ `show`, `rehearsal`, else `22023`.
 - Refuses when the event's date is after `current_date` (`22023`,
@@ -136,10 +136,22 @@ Phase 2:
 - `set_config('bandmate.suppress_push', 'on', true)` (transaction-local),
   then `UPDATE … SET status = 'cancelled' WHERE id = p_id`. Zero rows →
   `42501`, which the service maps to `PermissionError`.
-- `enqueue_change_event` is replaced with the same body plus, first thing:
-  when `current_setting('bandmate.suppress_push', true) = 'on'`, delete any
-  pending (undispatched) row for that entity and return. Deleting matters: a
+  The flag is set back to `off` right after the UPDATE, so later statements
+  in the same transaction notify as usual.
+- The two UPDATE trigger functions (`notify_show_changed`,
+  `notify_rehearsal_changed`) are replaced with the same body plus, first
+  thing: when `current_setting('bandmate.suppress_push', true) = 'on'`, call
+  `clear_pending_change_event(kind, id)` (deletes any pending, undispatched
+  row for that entity) and return without enqueueing. Deleting matters: a
   "moved" edit made in the last 2 minutes would otherwise still go out.
+  `enqueue_change_event` itself is unchanged.
+
+Checked against a scratch Postgres with stub tables, RLS by role and a stub
+`enqueue_change_event`: a past cancel returns the row and enqueues nothing
+(show and rehearsal); a future one is `22023`; another band's or a guest's
+is `42501` and leaves the row as it was; a pending "moved" row is deleted;
+a plain cancel of yesterday's show still enqueues `show.cancelled`; `anon`
+can't execute it. Not yet run with `supabase db reset` (no Docker here).
 
 Policies to check (CLAUDE.md DoD 6): the UPDATE policies on `shows` and
 `rehearsals` from `20260927120000_align_content_rls_with_roles.sql` (role
@@ -160,7 +172,7 @@ guest (AC6); Spanish (AC7). AC5 against a project with push set up
 (docs/setup/push-notifications.md): cancel yesterday's event → no
 notification on the other member's device; cancel tomorrow's → one.
 
-#### PR 1.1 — Closable rule, buttons, badge, silent past cancel
+#### PR 1.1 — Closable rule, buttons, badge, silent past cancel (implemented)
 
 `eventStatus.ts` + tests, the four surfaces, Reopen, the migration and the
 service changes (with tests for the date → path choice and the `42501`

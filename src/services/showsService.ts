@@ -2,6 +2,8 @@ import { supabase } from "../lib/supabaseClient";
 import { canUserManageEvents } from "./bandMembersService";
 import { getLocalToday } from "../lib/dateUtils";
 import { PermissionError } from "./permissionError";
+import { cancelPastEvent } from "./eventStatusService";
+import { cancelsSilently } from "../utils/eventStatus";
 
 export type ShowStatus = "upcoming" | "completed" | "cancelled";
 
@@ -243,10 +245,23 @@ export async function markShowCompleted(showId: string): Promise<Show> {
 }
 
 /**
- * Mark a show as cancelled
+ * Cancel a show. Dated before today ("it didn't happen") it goes through
+ * `cancel_past_event`, which sends the band no push; today's or a future show
+ * is a real cancellation and notifies (event-completion spec, decision 5).
  */
-export async function markShowCancelled(showId: string): Promise<Show> {
-  return updateShow(showId, { status: "cancelled" });
+export async function markShowCancelled(
+  show: Pick<Show, "id" | "event_date">,
+  today: string = getLocalToday(),
+): Promise<Show> {
+  if (cancelsSilently(show.event_date, today)) {
+    return (await cancelPastEvent("show", show.id)) as Show;
+  }
+  return updateShow(show.id, { status: "cancelled" });
+}
+
+/** Back to `upcoming` after Mark completed (undo); sends no push. */
+export async function reopenShow(showId: string): Promise<Show> {
+  return updateShow(showId, { status: "upcoming" });
 }
 
 /**

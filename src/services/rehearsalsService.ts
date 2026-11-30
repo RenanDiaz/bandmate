@@ -2,6 +2,8 @@ import { supabase } from "../lib/supabaseClient";
 import { canUserManageEvents } from "./bandMembersService";
 import { getLocalToday } from "../lib/dateUtils";
 import { PermissionError } from "./permissionError";
+import { cancelPastEvent } from "./eventStatusService";
+import { cancelsSilently } from "../utils/eventStatus";
 
 export type RehearsalStatus = "scheduled" | "completed" | "cancelled";
 
@@ -254,10 +256,24 @@ export async function markRehearsalCompleted(rehearsalId: string): Promise<Rehea
 }
 
 /**
- * Mark a rehearsal as cancelled
+ * Cancel a rehearsal. Dated before today ("it didn't happen") it goes through
+ * `cancel_past_event`, which sends the band no push; today's or a future
+ * rehearsal is a real cancellation and notifies (event-completion spec,
+ * decision 5).
  */
-export async function markRehearsalCancelled(rehearsalId: string): Promise<Rehearsal> {
-  return updateRehearsal(rehearsalId, { status: "cancelled" });
+export async function markRehearsalCancelled(
+  rehearsal: Pick<Rehearsal, "id" | "rehearsal_date">,
+  today: string = getLocalToday(),
+): Promise<Rehearsal> {
+  if (cancelsSilently(rehearsal.rehearsal_date, today)) {
+    return (await cancelPastEvent("rehearsal", rehearsal.id)) as Rehearsal;
+  }
+  return updateRehearsal(rehearsal.id, { status: "cancelled" });
+}
+
+/** Back to `scheduled` after Mark completed (undo); sends no push. */
+export async function reopenRehearsal(rehearsalId: string): Promise<Rehearsal> {
+  return updateRehearsal(rehearsalId, { status: "scheduled" });
 }
 
 /**

@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Container, Spinner, Button } from "reactstrap";
 import styled from "styled-components";
 import { theme } from "../theme";
-import { getShow, deleteShow, markShowCompleted, markShowCancelled, updateShow } from "../services/showsService";
+import { getShow, deleteShow, markShowCompleted, markShowCancelled, reopenShow, updateShow } from "../services/showsService";
+import { getLocalToday } from "../lib/dateUtils";
+import { isClosable, isOpenStatus, isToConfirm } from "../utils/eventStatus";
 import type { Show } from "../services/showsService";
 import { getSetlist, getBandSetlists, isSongItem } from "../services/setlistsService";
 import type { Setlist } from "../services/setlistsService";
@@ -154,6 +156,17 @@ const ShowDetailView: FC = () => {
     }
   };
 
+  const handleReopen = async () => {
+    if (!show) return;
+    try {
+      const updated = await reopenShow(show.id);
+      setShow(updated);
+    } catch (err) {
+      console.error("Failed to reopen show:", err);
+      toast.error(isPermissionDenied(err) ? t("common.noPermission") : t("shows.updateStatusError"));
+    }
+  };
+
   const handleMarkCancelled = async () => {
     if (!show) return;
     setConfirm({
@@ -162,7 +175,7 @@ const ShowDetailView: FC = () => {
       confirmLabel: t("shows.cancelShow"),
       action: async () => {
         try {
-          const updated = await markShowCancelled(show.id);
+          const updated = await markShowCancelled(show);
           setShow(updated);
         } catch (err) {
           console.error("Failed to cancel show:", err);
@@ -233,7 +246,19 @@ const ShowDetailView: FC = () => {
   const isUpcoming = show.status === "upcoming" && !countdown.isPast;
   const isCancelled = show.status === "cancelled";
   const isCompleted = show.status === "completed";
-  const canChangeStatus = !isCancelled && !isCompleted;
+  const today = getLocalToday();
+  const canComplete = isClosable(show.status, show.event_date, today);
+  const canCancel = isOpenStatus(show.status);
+  const toConfirm = isToConfirm(show.status, show.event_date, today);
+  const statusLabel = isCancelled
+    ? t("shows.statusCancelled")
+    : isCompleted
+    ? t("shows.statusCompleted")
+    : toConfirm
+    ? t("shows.statusToConfirm")
+    : countdown.isPast
+    ? t("shows.past")
+    : t("shows.statusUpcoming");
 
   // Get song details for setlist (only song items, not breaks/sections/notes)
   const setlistSongs = setlist?.songs?.filter(isSongItem).map((s) => {
@@ -268,8 +293,8 @@ const ShowDetailView: FC = () => {
             <ShowName $isCancelled={isCancelled}>{show.name}</ShowName>
 
             <MetaRow>
-              <StatusBadge $status={show.status} $isPast={countdown.isPast}>
-                {isCancelled ? "Cancelled" : show.status === "completed" ? "Completed" : countdown.isPast ? "Past" : "Upcoming"}
+              <StatusBadge $status={show.status} $isPast={countdown.isPast} $toConfirm={toConfirm}>
+                {statusLabel}
               </StatusBadge>
               {isUpcoming && (
                 <CountdownBadge>
@@ -314,22 +339,28 @@ const ShowDetailView: FC = () => {
           </HeaderContent>
 
           <ActionButtonsHeader>
-            {canManage && canChangeStatus && (
-              <>
-                <HeaderButton onClick={handleMarkCompleted} $variant="success">
-                  <i className="bi bi-check-circle"></i>
-                  Mark Completed
-                </HeaderButton>
-                <HeaderButton onClick={handleMarkCancelled} $variant="warning">
-                  <i className="bi bi-x-circle"></i>
-                  Cancel
-                </HeaderButton>
-              </>
+            {canManage && canComplete && (
+              <HeaderButton type="button" onClick={handleMarkCompleted} $variant="success">
+                <i className="bi bi-check-circle"></i>
+                {t("shows.markCompletedAction")}
+              </HeaderButton>
+            )}
+            {canManage && canCancel && (
+              <HeaderButton type="button" onClick={handleMarkCancelled} $variant="warning">
+                <i className="bi bi-x-circle"></i>
+                {t("shows.cancelShow")}
+              </HeaderButton>
+            )}
+            {canManage && isCompleted && (
+              <HeaderButton type="button" onClick={handleReopen} $variant="neutral">
+                <i className="bi bi-arrow-counterclockwise"></i>
+                {t("shows.reopen")}
+              </HeaderButton>
             )}
             {canManage && (
-              <HeaderButton onClick={handleDelete} $variant="danger">
+              <HeaderButton type="button" onClick={handleDelete} $variant="danger">
                 <i className="bi bi-trash"></i>
-                Delete
+                {t("common.delete")}
               </HeaderButton>
             )}
             <CalendarButton onClick={() => downloadShowICS(show, buildIcsLabels(t))}>
@@ -464,9 +495,7 @@ const ShowDetailView: FC = () => {
               <QuickInfoList>
                 <QuickInfoItem>
                   <QuickInfoLabel>Status</QuickInfoLabel>
-                  <QuickInfoValue>
-                    {isCancelled ? "Cancelled" : show.status === "completed" ? "Completed" : "Upcoming"}
-                  </QuickInfoValue>
+                  <QuickInfoValue>{statusLabel}</QuickInfoValue>
                 </QuickInfoItem>
                 <QuickInfoItem>
                   <QuickInfoLabel>Date</QuickInfoLabel>
@@ -621,7 +650,7 @@ const MetaRow = styled.div`
   flex-wrap: wrap;
 `;
 
-const StatusBadge = styled.span<{ $status: string; $isPast: boolean }>`
+const StatusBadge = styled.span<{ $status: string; $isPast: boolean; $toConfirm: boolean }>`
   display: inline-flex;
   padding: ${theme.space[1]} ${theme.space[3]};
   border-radius: ${theme.radius.full};
@@ -632,12 +661,16 @@ const StatusBadge = styled.span<{ $status: string; $isPast: boolean }>`
   background: ${(props) =>
     props.$status === "cancelled"
       ? theme.colors.semantic.errorBgDark
+      : props.$toConfirm
+      ? theme.colors.semantic.warningBgDark
       : props.$status === "completed" || props.$isPast
       ? 'var(--color-bg-tertiary)'
       : theme.colors.semantic.successBgDark};
   color: ${(props) =>
     props.$status === "cancelled"
       ? theme.colors.semantic.error
+      : props.$toConfirm
+      ? theme.colors.semantic.warning
       : props.$status === "completed" || props.$isPast
       ? 'var(--color-text-tertiary)'
       : theme.colors.semantic.success};
@@ -700,21 +733,27 @@ const ActionButtonsHeader = styled.div`
   }
 `;
 
-const HeaderButton = styled(Button)<{ $variant: "success" | "warning" | "danger" }>`
+const HeaderButton = styled(Button)<{ $variant: "success" | "warning" | "danger" | "neutral" }>`
   background: ${(props) =>
-    props.$variant === "success"
+    props.$variant === "neutral"
+      ? "var(--color-bg-tertiary)"
+      : props.$variant === "success"
       ? theme.colors.semantic.successBgDark
       : props.$variant === "warning"
       ? theme.colors.semantic.warningBgDark
       : theme.colors.semantic.errorBgDark} !important;
   border: 1px solid ${(props) =>
-    props.$variant === "success"
-      ? theme.colors.semantic.success
-      : props.$variant === "warning"
-      ? theme.colors.accent.amber
-      : theme.colors.semantic.error}40 !important;
+    props.$variant === "neutral"
+      ? "var(--color-border)"
+      : `${props.$variant === "success"
+          ? theme.colors.semantic.success
+          : props.$variant === "warning"
+          ? theme.colors.accent.amber
+          : theme.colors.semantic.error}40`} !important;
   color: ${(props) =>
-    props.$variant === "success"
+    props.$variant === "neutral"
+      ? "var(--color-text-secondary)"
+      : props.$variant === "success"
       ? theme.colors.semantic.success
       : props.$variant === "warning"
       ? theme.colors.accent.amber

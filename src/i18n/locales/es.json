@@ -896,7 +896,9 @@
     "happeningNow": "En vivo ahora",
     "viewShow": "Ver show",
     "todayCount": "Hoy",
-    "addToCalendar": "Agregar al Calendario"
+    "addToCalendar": "Agregar al Calendario",
+    "statusToConfirm": "Por confirmar",
+    "reopen": "Reabrir"
   },
   "calendar": {
     "title": "Sincronizar con tu calendario",
@@ -998,7 +1000,9 @@
       "location": "ej., Garaje de Juan, Estudio B",
       "notes": "En qué enfocarse, canciones a practicar, etc."
     },
-    "addToCalendar": "Agregar al Calendario"
+    "addToCalendar": "Agregar al Calendario",
+    "statusToConfirm": "Por confirmar",
+    "reopen": "Reabrir"
   },
   "bands": {
     "title": "Bandas",

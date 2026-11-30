@@ -108,7 +108,9 @@ describe.each([
     renderView(RehearsalsView, role);
     await screen.findAllByText("Rehearsal A");
     expectPresence(screen.queryByTitle("Delete rehearsal"));
-    expectPresence(screen.queryByTitle("Mark as completed"));
+    expectPresence(screen.queryByTitle("Cancel rehearsal"));
+    // A future rehearsal can be cancelled but not completed (event-completion AC2).
+    expect(screen.queryByTitle("Mark as completed")).toBeNull();
     expectPresence(screen.queryByTestId("new-rehearsal-form"));
   });
 });
