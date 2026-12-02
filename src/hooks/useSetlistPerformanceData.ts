@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBandContext } from "../context/useBandContext";
 import { useToast } from "../context/useToast";
-import type { Setlist, SetlistItem } from "../services/setlistsService";
+import { withoutMissingSongs, type Setlist, type SetlistItem } from "../services/setlistsService";
 import type { Song } from "../services/songsService";
 import type { SheetMusic } from "../services/songSheetMusicService";
 import { networkPerformanceDataSource, type PerformanceLoadError } from "./performanceDataSource";
@@ -27,7 +27,10 @@ export interface PerformanceData {
    */
   unavailableOffline: boolean;
   setlist: Setlist | null;
-  /** Sorted by position. Referentially stable while the setlist row is unchanged. */
+  /**
+   * Sorted by position, without song items whose song is not in `songsById`
+   * (deleted from the library). Referentially stable while the rows are unchanged.
+   */
   items: SetlistItem[];
   /** Referenced songs only. */
   songsById: Record<string, Song>;
@@ -160,9 +163,18 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
   const setlist = rows?.setlist ?? null;
   const source = state.source;
 
+  // A song deleted from the library may still be referenced by the row: it is
+  // not in songsById, so it is left out rather than shown as an empty item.
+  const songsById = rows?.songsById ?? EMPTY_SONGS;
   const items = useMemo(
-    () => (setlist ? [...(setlist.songs || [])].sort((a, b) => a.position - b.position) : EMPTY_ITEMS),
-    [setlist]
+    () =>
+      setlist
+        ? withoutMissingSongs(
+            [...(setlist.songs || [])].sort((a, b) => a.position - b.position),
+            (songId) => songId in songsById
+          )
+        : EMPTY_ITEMS,
+    [setlist, songsById]
   );
 
   const resolvePdfUrl = useCallback(async (sm: SheetMusic): Promise<string> => {
@@ -241,7 +253,7 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     unavailableOffline: state.unavailableOffline,
     setlist,
     items,
-    songsById: rows?.songsById ?? EMPTY_SONGS,
+    songsById,
     sheetMusicBySongId: rows?.sheetMusicBySongId ?? EMPTY_SHEET_MUSIC,
     preferredSheetMusicIds: rows?.preferredSheetMusicIds ?? EMPTY_PREFERENCES,
     preferredInstrument: rows?.preferredInstrument ?? null,

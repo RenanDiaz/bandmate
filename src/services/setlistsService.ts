@@ -238,6 +238,24 @@ export function getSetlistItemKey(item: SetlistItem): string {
 }
 
 /**
+ * Drop song items whose song no longer exists (`hasSong` false): a deleted
+ * song used to stay in the JSONB `songs` of every setlist that had it, where
+ * the editor and detail skipped it but performance mode showed an empty item.
+ * The rest keeps its order with positions 0…n-1 and the medley rules
+ * (`normalizeMedleys`). Returns `items` itself when every song exists, so
+ * callers can compare by identity. Only call it with the complete set of the
+ * setlist's songs: a failed or partial load would drop real songs.
+ */
+export function withoutMissingSongs(items: SetlistItem[], hasSong: (songId: string) => boolean): SetlistItem[] {
+  if (items.every((item) => !isSongItem(item) || hasSong(item.song_id))) return items;
+  const kept = [...items]
+    .sort((a, b) => a.position - b.position)
+    .filter((item) => !isSongItem(item) || hasSong(item.song_id))
+    .map((item, position) => ({ ...item, position }));
+  return normalizeMedleys(kept);
+}
+
+/**
  * Get only the song items from a setlist (filters out special items).
  * Useful when you need to calculate duration, get song count, etc.
  */
@@ -520,6 +538,34 @@ export async function updateSetlist(setlistId: string, updates: UpdateSetlistInp
 
   if (error) throw error;
   return normalizeSetlist(data);
+}
+
+/**
+ * Remove a deleted song from every setlist of its band (`withoutMissingSongs`).
+ * Called by `deleteSong` after the song row is gone; the caller already checked
+ * that the user may edit the band's content. Returns how many setlists changed.
+ */
+export async function removeSongFromSetlists(bandId: number, songId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("setlists")
+    .select("id, songs")
+    .eq("band_id", bandId)
+    .contains("songs", [{ song_id: songId }]);
+  if (error) throw error;
+
+  let changed = 0;
+  for (const row of (data ?? []) as { id: string; songs: (SetlistItem | LegacySetlistSong)[] | null }[]) {
+    const items = normalizeSetlistItems(row.songs || []);
+    const kept = withoutMissingSongs(items, (id) => id !== songId);
+    if (kept === items) continue;
+    const { error: updateError } = await supabase
+      .from("setlists")
+      .update({ songs: kept, updated_at: new Date().toISOString() })
+      .eq("id", row.id);
+    if (updateError) throw updateError;
+    changed += 1;
+  }
+  return changed;
 }
 
 /**

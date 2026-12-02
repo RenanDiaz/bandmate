@@ -25,6 +25,7 @@ import {
   isBreakItem,
   isSectionItem,
   getSetlistItemKey,
+  withoutMissingSongs,
 } from "../services/setlistsService";
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
@@ -793,14 +794,19 @@ const SetlistDetailView: FC = () => {
       try {
         const setlistData = await getSetlist(setlistId);
         reportNetworkSuccess();
-        setSetlist(setlistData);
 
         // Load all songs for the band
         const songsData = await getBandSongs(setlistData.band_id);
         setAllSongs(songsData);
 
-        // Load all items in order (they already carry stable ids, see normalizeSetlistItem)
-        const orderedItems = [...(setlistData.songs || [])].sort((a, b) => a.position - b.position);
+        // Load all items in order (they already carry stable ids, see
+        // normalizeSetlistItem), without songs deleted from the library.
+        const bandSongIds = new Set(songsData.map((song) => song.id));
+        const orderedItems = withoutMissingSongs(
+          [...(setlistData.songs || [])].sort((a, b) => a.position - b.position),
+          (songId) => bandSongIds.has(songId)
+        );
+        setSetlist({ ...setlistData, songs: orderedItems });
         setSetlistItems(orderedItems);
 
         // Load shows that use this setlist

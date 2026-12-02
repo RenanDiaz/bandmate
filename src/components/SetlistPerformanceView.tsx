@@ -520,9 +520,8 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
 
   const handleCancelReorder = () => {
     if (setlist) {
-      // Reset to original order from setlist
-      const orderedItems = [...(setlist.songs || [])].sort((a, b) => a.position - b.position);
-      setSetlistItems(orderedItems);
+      // Reset to the loaded order (perf.items: sorted, deleted songs left out)
+      setSetlistItems(perf.items);
       setCurrentIndex(0);
     }
     setIsReorderMode(false);
