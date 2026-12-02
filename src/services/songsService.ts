@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { canUserEditContent } from "./bandMembersService";
 import { PermissionError } from "./permissionError";
+import { removeSongFromSetlists } from "./setlistsService";
 import {
   transposeChordSheet,
   transposeKey,
@@ -306,6 +307,15 @@ export async function deleteSong(songId: string) {
 
   if (error) throw error;
   if (!data || data.length === 0) throw new PermissionError("songs.delete");
+
+  // The setlists keep their songs in a JSONB column, with no foreign key: take
+  // the song out of them too. The song is already gone, so a failure here only
+  // logs; the views skip a missing song anyway (`withoutMissingSongs`).
+  try {
+    await removeSongFromSetlists(song.band_id, songId);
+  } catch (cleanupError) {
+    console.warn("Song deleted, but removing it from setlists failed:", cleanupError);
+  }
 }
 
 // Timing data functions for syncing lyrics/chords with audio

@@ -32,6 +32,7 @@ import {
   generateSetlistItemId,
   normalizeMedleys,
   isMedleyMember,
+  withoutMissingSongs,
 } from "../services/setlistsService";
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
@@ -545,10 +546,6 @@ const SetlistEditor: FC = () => {
       setLoading(true);
       try {
         const setlistData = await getSetlist(setlistId);
-        setSetlist(setlistData);
-
-        // Items already carry stable ids (see normalizeSetlistItem)
-        setSetlistItems(setlistData.songs || []);
         setTargetMinutes(normalizeTargetMinutes(setlistData.target_minutes));
 
         // The signals' reads never fail the editor: the picker renders without them.
@@ -571,6 +568,15 @@ const SetlistEditor: FC = () => {
           ),
         ]);
         setAvailableSongs(songsData);
+
+        // Items already carry stable ids (see normalizeSetlistItem). A song
+        // deleted from the library is dropped here, and the loaded setlist
+        // gets the same items, so it isn't an unsaved change and the next
+        // Save writes the setlist without it.
+        const bandSongIds = new Set(songsData.map((song) => song.id));
+        const items = withoutMissingSongs(setlistData.songs || [], (songId) => bandSongIds.has(songId));
+        setSetlist(items === setlistData.songs ? setlistData : { ...setlistData, songs: items });
+        setSetlistItems(items);
         setBandSetlists(setlistsResult);
         setBandShows(showsResult);
       } catch (error) {
