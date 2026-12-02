@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLatest } from "../hooks/useLatest";
 import { useParams, useNavigate } from "react-router-dom";
 import { Container, Spinner, Modal, ModalHeader, ModalBody, ModalFooter, FormGroup } from "reactstrap";
@@ -29,6 +29,7 @@ import {
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
 import type { Song, UpdateSongInput } from "../services/songsService";
+import { getSheetMusicSummary, type SheetMusicSummary } from "../services/songSheetMusicService";
 import { optimizeSetlistOrder, type SetlistOptimization } from "../services/aiSetlistService";
 import { groqService, GroqApiError } from "../services/groqService";
 import { getShowsBySetlistId, getUpcomingShowsWithoutSetlist, updateShow } from "../services/showsService";
@@ -603,6 +604,26 @@ const SetlistDetailView: FC = () => {
     return allSongs.find((s) => s.id === songId);
   };
   const songsById = useMemo(() => new Map(allSongs.map((song) => [song.id, song])), [allSongs]);
+
+  // PDF count per song for the badge; null (not loaded or failed) hides it, no toast.
+  const [sheetMusicSummary, setSheetMusicSummary] = useState<SheetMusicSummary | null>(null);
+  const setlistBandId = setlist?.band_id;
+  const loadSheetMusicSummary = useCallback(async () => {
+    if (setlistBandId == null) {
+      setSheetMusicSummary(null);
+      return;
+    }
+    try {
+      setSheetMusicSummary(await getSheetMusicSummary(setlistBandId));
+    } catch (error) {
+      console.error("Failed to load the sheet music summary:", error);
+      setSheetMusicSummary(null);
+    }
+  }, [setlistBandId]);
+
+  useEffect(() => {
+    loadSheetMusicSummary();
+  }, [loadSheetMusicSummary]);
   const groups = useMemo(() => groupSetlistItems(setlistItems), [setlistItems]);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showYouTubeModal, setShowYouTubeModal] = useState(false);
@@ -1132,6 +1153,7 @@ const SetlistDetailView: FC = () => {
                   const song = getSongById(item.song_id);
                   if (!song) return null;
                   const notes = getSetlistSongNotes(song.id);
+                  const sheetMusicCount = sheetMusicSummary?.get(song.id)?.count ?? 0;
                   return (
                     <SongCard key={`song-${item.song_id}`}>
                       <SongPositionWrapper>
@@ -1171,6 +1193,15 @@ const SetlistDetailView: FC = () => {
                           <MetaBadge>
                             <i className="bi bi-clock"></i>
                             {formatDuration(song.duration)}
+                          </MetaBadge>
+                        )}
+                        {sheetMusicCount > 0 && (
+                          <MetaBadge
+                            title={t("songs.sheetMusicCount", { count: sheetMusicCount })}
+                            aria-label={t("songs.sheetMusicCount", { count: sheetMusicCount })}
+                          >
+                            <i className="bi bi-file-earmark-music"></i>
+                            {sheetMusicCount}
                           </MetaBadge>
                         )}
                       </SongMetadata>
@@ -1523,7 +1554,11 @@ const SetlistDetailView: FC = () => {
       <EditSongModal
         song={editingSong}
         isOpen={isEditSongModalOpen}
-        onClose={() => setIsEditSongModalOpen(false)}
+        onClose={() => {
+          setIsEditSongModalOpen(false);
+          // PDFs may have been added, replaced or removed in the modal
+          loadSheetMusicSummary();
+        }}
         onSave={handleSaveSong}
       />
 
