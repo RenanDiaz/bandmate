@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, ModalBody, ModalFooter, ModalHeader, Spinner } from "reactstrap";
 import styled from "styled-components";
@@ -52,7 +52,7 @@ export function ImportSheetMusicModal({ isOpen, onClose, bandId, songs, summary,
   const [isDragging, setIsDragging] = useState(false);
   const keyRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const matchSongs = useMemo(
     () => songs.map((song) => ({ id: song.id, title: song.title, artist: song.artist })),
@@ -70,10 +70,14 @@ export function ImportSheetMusicModal({ isOpen, onClose, bandId, songs, summary,
     [summary]
   );
 
-  // The folder input needs a non-standard attribute React doesn't type.
-  useEffect(() => {
-    folderInputRef.current?.setAttribute("webkitdirectory", "");
-  }, [step, isOpen]);
+  // The folder input needs a non-standard attribute React doesn't type. Set it
+  // whenever the element mounts: reactstrap's Modal renders its body a render
+  // after `isOpen` flips, so an effect keyed on `isOpen` ran while the input
+  // didn't exist yet and the picker opened as a plain file picker.
+  const setFolderInput = useCallback((input: HTMLInputElement | null) => {
+    input?.setAttribute("webkitdirectory", "");
+    folderInputRef.current = input;
+  }, []);
 
   // Closing or reloading the tab mid-upload asks first.
   useEffect(() => {
@@ -208,7 +212,7 @@ export function ImportSheetMusicModal({ isOpen, onClose, bandId, songs, summary,
         onChange={(e) => addFiles(Array.from(e.target.files ?? []))}
       />
       {supportsFolders && (
-        <HiddenInput ref={folderInputRef} type="file" onChange={(e) => addFiles(Array.from(e.target.files ?? []))} />
+        <HiddenInput ref={setFolderInput} type="file" onChange={(e) => addFiles(Array.from(e.target.files ?? []))} />
       )}
     </DropZone>
   );
