@@ -46,19 +46,23 @@ const formatTime = (timeString: string, locale: string): string => {
   });
 };
 
-const getDaysUntil = (eventDate: string): { text: string; isPast: boolean } => {
+type Countdown =
+  | { key: "today" | "tomorrow"; isPast: false }
+  | { key: "daysAgo" | "inDays" | "inWeeks" | "inMonths"; count: number; isPast: boolean };
+
+const getDaysUntil = (eventDate: string): Countdown => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const event = new Date(eventDate + "T00:00:00");
   const diffTime = event.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return { text: "Today!", isPast: false };
-  if (diffDays === 1) return { text: "Tomorrow", isPast: false };
-  if (diffDays < 0) return { text: `${Math.abs(diffDays)} days ago`, isPast: true };
-  if (diffDays <= 7) return { text: `In ${diffDays} days`, isPast: false };
-  if (diffDays <= 30) return { text: `In ${Math.ceil(diffDays / 7)} weeks`, isPast: false };
-  return { text: `In ${Math.ceil(diffDays / 30)} months`, isPast: false };
+  if (diffDays === 0) return { key: "today", isPast: false };
+  if (diffDays === 1) return { key: "tomorrow", isPast: false };
+  if (diffDays < 0) return { key: "daysAgo", count: Math.abs(diffDays), isPast: true };
+  if (diffDays <= 7) return { key: "inDays", count: diffDays, isPast: false };
+  if (diffDays <= 30) return { key: "inWeeks", count: Math.ceil(diffDays / 7), isPast: false };
+  return { key: "inMonths", count: Math.ceil(diffDays / 30), isPast: false };
 };
 
 const ShowDetailView: FC = () => {
@@ -75,6 +79,7 @@ const ShowDetailView: FC = () => {
   const [songs, setSongs] = useState<Song[]>([]);
   const [availableSetlists, setAvailableSetlists] = useState<Setlist[]>([]);
   const [loading, setLoading] = useState(true);
+  // i18n key of the load error, rendered with t().
   const [error, setError] = useState<string | null>(null);
   const [linkingSetlist, setLinkingSetlist] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -94,7 +99,7 @@ const ShowDetailView: FC = () => {
   useEffect(() => {
     const loadShow = async () => {
       if (!showId) {
-        setError("Show ID not provided");
+        setError("shows.notFoundText");
         setLoading(false);
         return;
       }
@@ -119,7 +124,7 @@ const ShowDetailView: FC = () => {
         }
       } catch (err) {
         console.error("Failed to load show:", err);
-        setError("Failed to load show details");
+        setError("shows.loadDetailsError");
       }
       setLoading(false);
     };
@@ -216,7 +221,7 @@ const ShowDetailView: FC = () => {
         <Container>
           <LoadingContainer>
             <Spinner color="primary" style={{ width: "3rem", height: "3rem" }} />
-            <LoadingText>Loading show details...</LoadingText>
+            <LoadingText>{t("shows.loadingDetails")}</LoadingText>
           </LoadingContainer>
         </Container>
       </PageWrapper>
@@ -231,11 +236,11 @@ const ShowDetailView: FC = () => {
             <ErrorIcon>
               <i className="bi bi-exclamation-triangle"></i>
             </ErrorIcon>
-            <ErrorTitle>Show Not Found</ErrorTitle>
-            <ErrorText>{error || "The requested show could not be found."}</ErrorText>
+            <ErrorTitle>{t("shows.notFound")}</ErrorTitle>
+            <ErrorText>{t(error ?? "shows.notFoundText")}</ErrorText>
             <BackButton onClick={() => navigate("/shows")}>
               <i className="bi bi-arrow-left me-2"></i>
-              Back to Shows
+              {t("shows.backToShows")}
             </BackButton>
           </ErrorCard>
         </Container>
@@ -290,14 +295,14 @@ const ShowDetailView: FC = () => {
       <Container>
         <BackLink to="/shows">
           <i className="bi bi-arrow-left"></i>
-          Back to Shows
+          {t("shows.backToShows")}
         </BackLink>
 
         <ShowHeader $isCancelled={isCancelled}>
           <DateCard $isCancelled={isCancelled}>
             <DateDay>{new Date(show.event_date + "T00:00:00").getDate()}</DateDay>
             <DateMonth>
-              {new Date(show.event_date + "T00:00:00").toLocaleDateString("en-US", { month: "short" })}
+              {new Date(show.event_date + "T00:00:00").toLocaleDateString(locale, { month: "short" })}
             </DateMonth>
             <DateYear>
               {new Date(show.event_date + "T00:00:00").getFullYear()}
@@ -314,7 +319,9 @@ const ShowDetailView: FC = () => {
               {isUpcoming && (
                 <CountdownBadge>
                   <i className="bi bi-clock"></i>
-                  {countdown.text}
+                  {"count" in countdown
+                    ? t(`shows.${countdown.key}`, { count: countdown.count })
+                    : t(`shows.${countdown.key}`)}
                 </CountdownBadge>
               )}
             </MetaRow>
@@ -340,14 +347,14 @@ const ShowDetailView: FC = () => {
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-mic"></i>
-                  <span>Soundcheck: {formatTime(show.soundcheck_time, locale)}</span>
+                  <span>{t("shows.soundcheckAt", { time: formatTime(show.soundcheck_time, locale) })}</span>
                 </>
               )}
               {show.doors_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-door-open"></i>
-                  <span>Doors: {formatTime(show.doors_time, locale)}</span>
+                  <span>{t("shows.doorsAt", { time: formatTime(show.doors_time, locale) })}</span>
                 </>
               )}
             </DateTimeInfo>
@@ -391,7 +398,7 @@ const ShowDetailView: FC = () => {
               <InfoCard>
                 <InfoCardHeader>
                   <i className="bi bi-pin-map"></i>
-                  Venue Address
+                  {t("shows.venueAddress")}
                 </InfoCardHeader>
                 <InfoCardBody>
                   <AddressText>{show.venue_address}</AddressText>
@@ -401,7 +408,7 @@ const ShowDetailView: FC = () => {
                     rel="noopener noreferrer"
                   >
                     <i className="bi bi-map"></i>
-                    Open in Google Maps
+                    {t("shows.openInGoogleMaps")}
                   </MapLink>
                 </InfoCardBody>
               </InfoCard>
@@ -411,7 +418,7 @@ const ShowDetailView: FC = () => {
               <InfoCard>
                 <InfoCardHeader>
                   <i className="bi bi-sticky"></i>
-                  Notes
+                  {t("shows.notes")}
                 </InfoCardHeader>
                 <InfoCardBody>
                   <NotesText>{show.notes}</NotesText>
