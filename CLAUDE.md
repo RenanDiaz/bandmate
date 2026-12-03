@@ -186,6 +186,14 @@ includes it), the side navigation too, and with the side navigation `App`
 pads the page column and draws `StatusBarBackdrop` (a fixed strip, `md` up)
 over it. Sticky offsets and heights use `--app-top-chrome` (`max` of
 `--app-top-nav` and the inset), not `--app-top-nav`.
+**Known iOS 26 limitation:** in the installed app, iOS blurs a strip below
+the status bar that reaches ≈15–20 pt past `safe-area-inset-top`, so the
+phone header's first row (band switcher) looks soft. It is drawn by the
+system, not by the header's `backdrop-filter`. Tried and reverted (#228,
+#229): extra header padding (the gap needed looks wrong),
+`apple-mobile-web-app-status-bar-style="black"` (no effect) and a fixed
+solid strip under the status bar (no effect). Dropping `viewport-fit=cover`
+is not worth it (the bottom bar would sit under the home indicator).
 
 **Side navigation** (`src/components/navigation/SideNav.tsx`, Phase 2):
 sticky, full height, `zIndex.sticky`; hidden below `md` (`mdDown`) and in
