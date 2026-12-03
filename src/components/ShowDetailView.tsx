@@ -22,12 +22,13 @@ import { isPermissionDenied } from "../services/permissionError";
 import { canManageEvents } from "../services/bandMembersService";
 import { useBandContext } from "../context/useBandContext";
 import { Select } from "./ui/Select";
+import { SecondaryButton } from "./ui/buttons";
 
 type ConfirmState = { title: string; message: string; confirmLabel: string; action: () => Promise<void> };
 
-const formatDate = (dateString: string): string => {
+const formatDate = (dateString: string, locale: string): string => {
   const date = new Date(dateString + "T00:00:00");
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(locale, {
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -35,34 +36,38 @@ const formatDate = (dateString: string): string => {
   });
 };
 
-const formatTime = (timeString: string): string => {
+const formatTime = (timeString: string, locale: string): string => {
   const [hours, minutes] = timeString.split(":");
   const date = new Date();
   date.setHours(parseInt(hours), parseInt(minutes));
-  return date.toLocaleTimeString("en-US", {
+  return date.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
   });
 };
 
-const getDaysUntil = (eventDate: string): { text: string; isPast: boolean } => {
+type Countdown =
+  | { key: "today" | "tomorrow"; isPast: false }
+  | { key: "daysAgo" | "inDays" | "inWeeks" | "inMonths"; count: number; isPast: boolean };
+
+const getDaysUntil = (eventDate: string): Countdown => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const event = new Date(eventDate + "T00:00:00");
   const diffTime = event.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return { text: "Today!", isPast: false };
-  if (diffDays === 1) return { text: "Tomorrow", isPast: false };
-  if (diffDays < 0) return { text: `${Math.abs(diffDays)} days ago`, isPast: true };
-  if (diffDays <= 7) return { text: `In ${diffDays} days`, isPast: false };
-  if (diffDays <= 30) return { text: `In ${Math.ceil(diffDays / 7)} weeks`, isPast: false };
-  return { text: `In ${Math.ceil(diffDays / 30)} months`, isPast: false };
+  if (diffDays === 0) return { key: "today", isPast: false };
+  if (diffDays === 1) return { key: "tomorrow", isPast: false };
+  if (diffDays < 0) return { key: "daysAgo", count: Math.abs(diffDays), isPast: true };
+  if (diffDays <= 7) return { key: "inDays", count: diffDays, isPast: false };
+  if (diffDays <= 30) return { key: "inWeeks", count: Math.ceil(diffDays / 7), isPast: false };
+  return { key: "inMonths", count: Math.ceil(diffDays / 30), isPast: false };
 };
 
 const ShowDetailView: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith("es") ? "es-ES" : "en-US";
   const { selectedBand } = useBandContext();
   const canManage = canManageEvents(selectedBand?.user_role ?? null);
   const toast = useToast();
@@ -74,6 +79,7 @@ const ShowDetailView: FC = () => {
   const [songs, setSongs] = useState<Song[]>([]);
   const [availableSetlists, setAvailableSetlists] = useState<Setlist[]>([]);
   const [loading, setLoading] = useState(true);
+  // i18n key of the load error, rendered with t().
   const [error, setError] = useState<string | null>(null);
   const [linkingSetlist, setLinkingSetlist] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -93,7 +99,7 @@ const ShowDetailView: FC = () => {
   useEffect(() => {
     const loadShow = async () => {
       if (!showId) {
-        setError("Show ID not provided");
+        setError("shows.notFoundText");
         setLoading(false);
         return;
       }
@@ -118,7 +124,7 @@ const ShowDetailView: FC = () => {
         }
       } catch (err) {
         console.error("Failed to load show:", err);
-        setError("Failed to load show details");
+        setError("shows.loadDetailsError");
       }
       setLoading(false);
     };
@@ -215,7 +221,7 @@ const ShowDetailView: FC = () => {
         <Container>
           <LoadingContainer>
             <Spinner color="primary" style={{ width: "3rem", height: "3rem" }} />
-            <LoadingText>Loading show details...</LoadingText>
+            <LoadingText>{t("shows.loadingDetails")}</LoadingText>
           </LoadingContainer>
         </Container>
       </PageWrapper>
@@ -230,11 +236,11 @@ const ShowDetailView: FC = () => {
             <ErrorIcon>
               <i className="bi bi-exclamation-triangle"></i>
             </ErrorIcon>
-            <ErrorTitle>Show Not Found</ErrorTitle>
-            <ErrorText>{error || "The requested show could not be found."}</ErrorText>
+            <ErrorTitle>{t("shows.notFound")}</ErrorTitle>
+            <ErrorText>{t(error ?? "shows.notFoundText")}</ErrorText>
             <BackButton onClick={() => navigate("/shows")}>
               <i className="bi bi-arrow-left me-2"></i>
-              Back to Shows
+              {t("shows.backToShows")}
             </BackButton>
           </ErrorCard>
         </Container>
@@ -270,19 +276,33 @@ const ShowDetailView: FC = () => {
     <PageWrapper>
       <SEO
         title={show.name}
-        description={`${show.name} at ${show.venue || "TBD"} on ${formatDate(show.event_date)}${show.event_time ? ` at ${formatTime(show.event_time)}` : ""}. ${setlist ? `Setlist: ${setlist.name}` : "No setlist linked yet."}`}
+        description={[
+          show.event_time
+            ? t("shows.seoDescriptionWithTime", {
+                name: show.name,
+                venue: show.venue || t("shows.venueTbd"),
+                date: formatDate(show.event_date, locale),
+                time: formatTime(show.event_time, locale),
+              })
+            : t("shows.seoDescription", {
+                name: show.name,
+                venue: show.venue || t("shows.venueTbd"),
+                date: formatDate(show.event_date, locale),
+              }),
+          setlist ? t("shows.seoSetlist", { name: setlist.name }) : t("shows.seoNoSetlist"),
+        ].join(" ")}
       />
       <Container>
         <BackLink to="/shows">
           <i className="bi bi-arrow-left"></i>
-          Back to Shows
+          {t("shows.backToShows")}
         </BackLink>
 
         <ShowHeader $isCancelled={isCancelled}>
           <DateCard $isCancelled={isCancelled}>
             <DateDay>{new Date(show.event_date + "T00:00:00").getDate()}</DateDay>
             <DateMonth>
-              {new Date(show.event_date + "T00:00:00").toLocaleDateString("en-US", { month: "short" })}
+              {new Date(show.event_date + "T00:00:00").toLocaleDateString(locale, { month: "short" })}
             </DateMonth>
             <DateYear>
               {new Date(show.event_date + "T00:00:00").getFullYear()}
@@ -299,7 +319,9 @@ const ShowDetailView: FC = () => {
               {isUpcoming && (
                 <CountdownBadge>
                   <i className="bi bi-clock"></i>
-                  {countdown.text}
+                  {"count" in countdown
+                    ? t(`shows.${countdown.key}`, { count: countdown.count })
+                    : t(`shows.${countdown.key}`)}
                 </CountdownBadge>
               )}
             </MetaRow>
@@ -313,26 +335,26 @@ const ShowDetailView: FC = () => {
 
             <DateTimeInfo>
               <i className="bi bi-calendar-event"></i>
-              <span>{formatDate(show.event_date)}</span>
+              <span>{formatDate(show.event_date, locale)}</span>
               {show.event_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-clock"></i>
-                  <span>{formatTime(show.event_time)}</span>
+                  <span>{formatTime(show.event_time, locale)}</span>
                 </>
               )}
               {show.soundcheck_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-mic"></i>
-                  <span>Soundcheck: {formatTime(show.soundcheck_time)}</span>
+                  <span>{t("shows.soundcheckAt", { time: formatTime(show.soundcheck_time, locale) })}</span>
                 </>
               )}
               {show.doors_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-door-open"></i>
-                  <span>Doors: {formatTime(show.doors_time)}</span>
+                  <span>{t("shows.doorsAt", { time: formatTime(show.doors_time, locale) })}</span>
                 </>
               )}
             </DateTimeInfo>
@@ -376,7 +398,7 @@ const ShowDetailView: FC = () => {
               <InfoCard>
                 <InfoCardHeader>
                   <i className="bi bi-pin-map"></i>
-                  Venue Address
+                  {t("shows.venueAddress")}
                 </InfoCardHeader>
                 <InfoCardBody>
                   <AddressText>{show.venue_address}</AddressText>
@@ -386,7 +408,7 @@ const ShowDetailView: FC = () => {
                     rel="noopener noreferrer"
                   >
                     <i className="bi bi-map"></i>
-                    Open in Google Maps
+                    {t("shows.openInGoogleMaps")}
                   </MapLink>
                 </InfoCardBody>
               </InfoCard>
@@ -396,7 +418,7 @@ const ShowDetailView: FC = () => {
               <InfoCard>
                 <InfoCardHeader>
                   <i className="bi bi-sticky"></i>
-                  Notes
+                  {t("shows.notes")}
                 </InfoCardHeader>
                 <InfoCardBody>
                   <NotesText>{show.notes}</NotesText>
@@ -409,29 +431,33 @@ const ShowDetailView: FC = () => {
                 <SetlistHeader>
                   <SetlistTitle>
                     <i className="bi bi-music-note-list"></i>
-                    Linked Setlist: {setlist.name}
+                    {t("shows.linkedSetlist", { name: setlist.name })}
                   </SetlistTitle>
                   <SetlistHeaderActions>
                     {/* Same snapshot as the setlist's own detail (A3). */}
                     <OfflineDownloadAction setlistId={setlist.id} setlistName={setlist.name} variant="show" />
+                    <ViewSetlistLink as={Link} to={`/setlists/${setlist.id}`}>
+                      <i className="bi bi-list-ul" aria-hidden="true"></i>
+                      {t("shows.viewSetlist")}
+                    </ViewSetlistLink>
                     {setlistSongs.length > 0 && (
                       <PerformButton onClick={handlePerformSetlist}>
                         <i className="bi bi-play-circle"></i>
-                        Start Performance
+                        {t("shows.startPerformance")}
                       </PerformButton>
                     )}
                   </SetlistHeaderActions>
                 </SetlistHeader>
                 <SetlistBody>
                   {setlistSongs.length === 0 ? (
-                    <EmptySetlist>No songs in this setlist</EmptySetlist>
+                    <EmptySetlist>{t("shows.setlistNoSongs")}</EmptySetlist>
                   ) : (
                     <SongsList>
                       {setlistSongs.map((item, index) => (
                         <SongItem key={item.song_id}>
                           <SongNumber>{index + 1}</SongNumber>
                           <SongInfo>
-                            <SongTitle>{item.song?.title || "Unknown Song"}</SongTitle>
+                            <SongTitle>{item.song?.title || t("shows.unknownSong")}</SongTitle>
                             {item.song?.artist && (
                               <SongArtist>{item.song.artist}</SongArtist>
                             )}
@@ -450,38 +476,38 @@ const ShowDetailView: FC = () => {
                 <NoSetlistIcon>
                   <i className="bi bi-music-note-list"></i>
                 </NoSetlistIcon>
-                <NoSetlistText>No setlist linked to this show</NoSetlistText>
+                <NoSetlistText>{t("shows.noSetlistLinked")}</NoSetlistText>
                 {!canManage ? null : availableSetlists.length > 0 ? (
                   <>
                     <NoSetlistHint>
-                      Select an existing setlist to link to this show:
+                      {t("shows.selectSetlistHint")}
                     </NoSetlistHint>
                     <SetlistSelector
                       disabled={linkingSetlist}
                       onChange={(e) => handleLinkSetlist(e.target.value)}
                       defaultValue=""
                     >
-                      <option value="" disabled>Choose a setlist...</option>
+                      <option value="" disabled>{t("shows.chooseSetlist")}</option>
                       {availableSetlists.map((sl) => (
                         <option key={sl.id} value={sl.id}>
-                          {sl.name} ({sl.songs?.length || 0} songs)
+                          {t("shows.setlistOption", { name: sl.name, count: sl.songs?.length || 0 })}
                         </option>
                       ))}
                     </SetlistSelector>
-                    <SetlistLinkDivider>or</SetlistLinkDivider>
+                    <SetlistLinkDivider>{t("shows.or")}</SetlistLinkDivider>
                     <CreateSetlistButton onClick={() => navigate("/setlists")}>
                       <i className="bi bi-plus-circle"></i>
-                      Create New Setlist
+                      {t("shows.createNewSetlist")}
                     </CreateSetlistButton>
                   </>
                 ) : (
                   <>
                     <NoSetlistHint>
-                      Create a setlist first to link it to this show
+                      {t("shows.createSetlistFirst")}
                     </NoSetlistHint>
                     <CreateSetlistButton onClick={() => navigate("/setlists")}>
                       <i className="bi bi-plus-circle"></i>
-                      Create Your First Setlist
+                      {t("shows.createFirstSetlist")}
                     </CreateSetlistButton>
                   </>
                 )}
@@ -491,44 +517,44 @@ const ShowDetailView: FC = () => {
 
           <Sidebar>
             <QuickInfoCard>
-              <QuickInfoTitle>Quick Info</QuickInfoTitle>
+              <QuickInfoTitle>{t("shows.quickInfo")}</QuickInfoTitle>
               <QuickInfoList>
                 <QuickInfoItem>
-                  <QuickInfoLabel>Status</QuickInfoLabel>
+                  <QuickInfoLabel>{t("shows.status")}</QuickInfoLabel>
                   <QuickInfoValue>{statusLabel}</QuickInfoValue>
                 </QuickInfoItem>
                 <QuickInfoItem>
-                  <QuickInfoLabel>Date</QuickInfoLabel>
-                  <QuickInfoValue>{formatDate(show.event_date)}</QuickInfoValue>
+                  <QuickInfoLabel>{t("shows.date")}</QuickInfoLabel>
+                  <QuickInfoValue>{formatDate(show.event_date, locale)}</QuickInfoValue>
                 </QuickInfoItem>
                 {show.event_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Time</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.event_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.time")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.event_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.soundcheck_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Soundcheck</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.soundcheck_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.soundcheck")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.soundcheck_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.doors_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Doors</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.doors_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.doors")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.doors_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.venue && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Venue</QuickInfoLabel>
+                    <QuickInfoLabel>{t("shows.venue")}</QuickInfoLabel>
                     <QuickInfoValue>{show.venue}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {setlist && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Setlist</QuickInfoLabel>
-                    <QuickInfoValue>{setlist.songs?.length || 0} songs</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.setlist")}</QuickInfoLabel>
+                    <QuickInfoValue>{t("shows.songCount", { count: setlist.songs?.length || 0 })}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
               </QuickInfoList>
@@ -882,6 +908,16 @@ const SetlistTitle = styled.h3`
 
   i {
     color: ${theme.colors.brand.primary};
+  }
+`;
+
+const ViewSetlistLink = styled(SecondaryButton)`
+  padding: ${theme.space[2]} ${theme.space[3]};
+  font-size: ${theme.fontSizes.bodySm};
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-text-primary);
   }
 `;
 
