@@ -117,20 +117,22 @@ const AppColumn = styled.div<{ $sideNav: boolean }>`
   `}
 `;
 
-/* Installed app: a solid fixed strip of the chrome's colour under the status
-   bar, at every width. With the side navigation (iPad) the page scrolls under
-   the status bar and this covers it; on phones the sticky header already
-   covers it, but iOS 26 blurs content behind the status bar unless a fixed
-   element sits at the top edge (experiment for the blurred header).
-   Zero height in a browser tab (no inset). */
+/* Installed app with the side navigation (iPad): the page scrolls under the
+   status bar, so a strip of the chrome's colour covers it. Zero height in a
+   browser tab (no inset); below md the sticky header does this job. */
 const StatusBarBackdrop = styled.div`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--color-bg-secondary);
-  z-index: ${theme.zIndex.sticky};
+  display: none;
+
+  @media (min-width: ${theme.breakpoints.md}) {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--color-bg-secondary);
+    z-index: ${theme.zIndex.sticky};
+  }
 
   @media print {
     display: none;
