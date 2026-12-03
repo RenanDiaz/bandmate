@@ -26,9 +26,9 @@ import { SecondaryButton } from "./ui/buttons";
 
 type ConfirmState = { title: string; message: string; confirmLabel: string; action: () => Promise<void> };
 
-const formatDate = (dateString: string): string => {
+const formatDate = (dateString: string, locale: string): string => {
   const date = new Date(dateString + "T00:00:00");
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(locale, {
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -36,14 +36,13 @@ const formatDate = (dateString: string): string => {
   });
 };
 
-const formatTime = (timeString: string): string => {
+const formatTime = (timeString: string, locale: string): string => {
   const [hours, minutes] = timeString.split(":");
   const date = new Date();
   date.setHours(parseInt(hours), parseInt(minutes));
-  return date.toLocaleTimeString("en-US", {
+  return date.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
   });
 };
 
@@ -63,7 +62,8 @@ const getDaysUntil = (eventDate: string): { text: string; isPast: boolean } => {
 };
 
 const ShowDetailView: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith("es") ? "es-ES" : "en-US";
   const { selectedBand } = useBandContext();
   const canManage = canManageEvents(selectedBand?.user_role ?? null);
   const toast = useToast();
@@ -271,7 +271,21 @@ const ShowDetailView: FC = () => {
     <PageWrapper>
       <SEO
         title={show.name}
-        description={`${show.name} at ${show.venue || "TBD"} on ${formatDate(show.event_date)}${show.event_time ? ` at ${formatTime(show.event_time)}` : ""}. ${setlist ? `Setlist: ${setlist.name}` : "No setlist linked yet."}`}
+        description={[
+          show.event_time
+            ? t("shows.seoDescriptionWithTime", {
+                name: show.name,
+                venue: show.venue || t("shows.venueTbd"),
+                date: formatDate(show.event_date, locale),
+                time: formatTime(show.event_time, locale),
+              })
+            : t("shows.seoDescription", {
+                name: show.name,
+                venue: show.venue || t("shows.venueTbd"),
+                date: formatDate(show.event_date, locale),
+              }),
+          setlist ? t("shows.seoSetlist", { name: setlist.name }) : t("shows.seoNoSetlist"),
+        ].join(" ")}
       />
       <Container>
         <BackLink to="/shows">
@@ -314,26 +328,26 @@ const ShowDetailView: FC = () => {
 
             <DateTimeInfo>
               <i className="bi bi-calendar-event"></i>
-              <span>{formatDate(show.event_date)}</span>
+              <span>{formatDate(show.event_date, locale)}</span>
               {show.event_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-clock"></i>
-                  <span>{formatTime(show.event_time)}</span>
+                  <span>{formatTime(show.event_time, locale)}</span>
                 </>
               )}
               {show.soundcheck_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-mic"></i>
-                  <span>Soundcheck: {formatTime(show.soundcheck_time)}</span>
+                  <span>Soundcheck: {formatTime(show.soundcheck_time, locale)}</span>
                 </>
               )}
               {show.doors_time && (
                 <>
                   <Separator>|</Separator>
                   <i className="bi bi-door-open"></i>
-                  <span>Doors: {formatTime(show.doors_time)}</span>
+                  <span>Doors: {formatTime(show.doors_time, locale)}</span>
                 </>
               )}
             </DateTimeInfo>
@@ -496,44 +510,44 @@ const ShowDetailView: FC = () => {
 
           <Sidebar>
             <QuickInfoCard>
-              <QuickInfoTitle>Quick Info</QuickInfoTitle>
+              <QuickInfoTitle>{t("shows.quickInfo")}</QuickInfoTitle>
               <QuickInfoList>
                 <QuickInfoItem>
-                  <QuickInfoLabel>Status</QuickInfoLabel>
+                  <QuickInfoLabel>{t("shows.status")}</QuickInfoLabel>
                   <QuickInfoValue>{statusLabel}</QuickInfoValue>
                 </QuickInfoItem>
                 <QuickInfoItem>
-                  <QuickInfoLabel>Date</QuickInfoLabel>
-                  <QuickInfoValue>{formatDate(show.event_date)}</QuickInfoValue>
+                  <QuickInfoLabel>{t("shows.date")}</QuickInfoLabel>
+                  <QuickInfoValue>{formatDate(show.event_date, locale)}</QuickInfoValue>
                 </QuickInfoItem>
                 {show.event_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Time</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.event_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.time")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.event_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.soundcheck_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Soundcheck</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.soundcheck_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.soundcheck")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.soundcheck_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.doors_time && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Doors</QuickInfoLabel>
-                    <QuickInfoValue>{formatTime(show.doors_time)}</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.doors")}</QuickInfoLabel>
+                    <QuickInfoValue>{formatTime(show.doors_time, locale)}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {show.venue && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Venue</QuickInfoLabel>
+                    <QuickInfoLabel>{t("shows.venue")}</QuickInfoLabel>
                     <QuickInfoValue>{show.venue}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
                 {setlist && (
                   <QuickInfoItem>
-                    <QuickInfoLabel>Setlist</QuickInfoLabel>
-                    <QuickInfoValue>{setlist.songs?.length || 0} songs</QuickInfoValue>
+                    <QuickInfoLabel>{t("shows.setlist")}</QuickInfoLabel>
+                    <QuickInfoValue>{t("shows.songCount", { count: setlist.songs?.length || 0 })}</QuickInfoValue>
                   </QuickInfoItem>
                 )}
               </QuickInfoList>
