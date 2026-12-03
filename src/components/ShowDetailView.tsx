@@ -410,7 +410,7 @@ const ShowDetailView: FC = () => {
                 <SetlistHeader>
                   <SetlistTitle>
                     <i className="bi bi-music-note-list"></i>
-                    Linked Setlist: {setlist.name}
+                    {t("shows.linkedSetlist", { name: setlist.name })}
                   </SetlistTitle>
                   <SetlistHeaderActions>
                     {/* Same snapshot as the setlist's own detail (A3). */}
@@ -422,21 +422,21 @@ const ShowDetailView: FC = () => {
                     {setlistSongs.length > 0 && (
                       <PerformButton onClick={handlePerformSetlist}>
                         <i className="bi bi-play-circle"></i>
-                        Start Performance
+                        {t("shows.startPerformance")}
                       </PerformButton>
                     )}
                   </SetlistHeaderActions>
                 </SetlistHeader>
                 <SetlistBody>
                   {setlistSongs.length === 0 ? (
-                    <EmptySetlist>No songs in this setlist</EmptySetlist>
+                    <EmptySetlist>{t("shows.setlistNoSongs")}</EmptySetlist>
                   ) : (
                     <SongsList>
                       {setlistSongs.map((item, index) => (
                         <SongItem key={item.song_id}>
                           <SongNumber>{index + 1}</SongNumber>
                           <SongInfo>
-                            <SongTitle>{item.song?.title || "Unknown Song"}</SongTitle>
+                            <SongTitle>{item.song?.title || t("shows.unknownSong")}</SongTitle>
                             {item.song?.artist && (
                               <SongArtist>{item.song.artist}</SongArtist>
                             )}
@@ -455,38 +455,38 @@ const ShowDetailView: FC = () => {
                 <NoSetlistIcon>
                   <i className="bi bi-music-note-list"></i>
                 </NoSetlistIcon>
-                <NoSetlistText>No setlist linked to this show</NoSetlistText>
+                <NoSetlistText>{t("shows.noSetlistLinked")}</NoSetlistText>
                 {!canManage ? null : availableSetlists.length > 0 ? (
                   <>
                     <NoSetlistHint>
-                      Select an existing setlist to link to this show:
+                      {t("shows.selectSetlistHint")}
                     </NoSetlistHint>
                     <SetlistSelector
                       disabled={linkingSetlist}
                       onChange={(e) => handleLinkSetlist(e.target.value)}
                       defaultValue=""
                     >
-                      <option value="" disabled>Choose a setlist...</option>
+                      <option value="" disabled>{t("shows.chooseSetlist")}</option>
                       {availableSetlists.map((sl) => (
                         <option key={sl.id} value={sl.id}>
-                          {sl.name} ({sl.songs?.length || 0} songs)
+                          {t("shows.setlistOption", { name: sl.name, count: sl.songs?.length || 0 })}
                         </option>
                       ))}
                     </SetlistSelector>
-                    <SetlistLinkDivider>or</SetlistLinkDivider>
+                    <SetlistLinkDivider>{t("shows.or")}</SetlistLinkDivider>
                     <CreateSetlistButton onClick={() => navigate("/setlists")}>
                       <i className="bi bi-plus-circle"></i>
-                      Create New Setlist
+                      {t("shows.createNewSetlist")}
                     </CreateSetlistButton>
                   </>
                 ) : (
                   <>
                     <NoSetlistHint>
-                      Create a setlist first to link it to this show
+                      {t("shows.createSetlistFirst")}
                     </NoSetlistHint>
                     <CreateSetlistButton onClick={() => navigate("/setlists")}>
                       <i className="bi bi-plus-circle"></i>
-                      Create Your First Setlist
+                      {t("shows.createFirstSetlist")}
                     </CreateSetlistButton>
                   </>
                 )}
