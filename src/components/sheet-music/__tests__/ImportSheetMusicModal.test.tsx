@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { bandContext, renderApp } from "../../../test/renderApp";
 import type { Song } from "../../../services/songsService";
 import { summarizeSheetMusic } from "../../../services/songSheetMusicService";
 
 /** Band-wide import: pick → review → upload (sheet music spec PR 2.2, AC12–AC14). */
-const mocks = vi.hoisted(() => ({ addSheetMusic: vi.fn() }));
+const mocks = vi.hoisted(() => {
+  // jsdom has no folder picker; Chrome, Safari and Firefox do.
+  if (!("webkitdirectory" in HTMLInputElement.prototype)) {
+    Object.defineProperty(HTMLInputElement.prototype, "webkitdirectory", { value: false, writable: true });
+  }
+  return { addSheetMusic: vi.fn() };
+});
 
 vi.mock("../../../services/songSheetMusicService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../services/songSheetMusicService")>()),
@@ -47,6 +54,24 @@ function pick(files: File[]) {
 beforeEach(() => mocks.addSheetMusic.mockReset());
 
 describe("ImportSheetMusicModal", () => {
+  it("makes the folder input a directory picker when the modal opens after mounting closed", async () => {
+    // Like SongsView: mounted closed, opened later.
+    let open: () => void = () => {};
+    function Host() {
+      const [isOpen, setIsOpen] = useState(false);
+      open = () => setIsOpen(true);
+      return (
+        <ImportSheetMusicModal isOpen={isOpen} onClose={vi.fn()} bandId={7} songs={songs} summary={null} onImported={vi.fn()} />
+      );
+    }
+    renderApp(<Host />, { ctx: bandContext() });
+    await act(async () => open());
+
+    await screen.findByText("Choose a folder");
+    const folderInput = document.body.querySelector('input[type="file"]:not([multiple])');
+    expect(folderInput?.hasAttribute("webkitdirectory")).toBe(true);
+  });
+
   it("matches files to songs, skips duplicates and unmatched, and uploads the rest", async () => {
     mocks.addSheetMusic.mockResolvedValue({});
     const onImported = renderModal();
