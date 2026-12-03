@@ -161,7 +161,7 @@ const Side = styled.aside<{ $expanded: boolean }>`
   height: 100dvh;
   padding: ${theme.space[3]} ${theme.space[2]};
   /* Installed iPad app: the logo / first link stay below the status bar. */
-  padding-top: calc(${theme.space[3]} + env(safe-area-inset-top, 0px));
+  padding-top: calc(${theme.space[3]} + env(safe-area-inset-top, 0px) + var(--app-status-bar-gap));
   gap: ${theme.space[3]};
   background: var(--color-bg-secondary);
   border-right: 1px solid var(--color-border);
