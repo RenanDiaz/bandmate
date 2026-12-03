@@ -331,11 +331,6 @@
      strip of an installed app (StatusBarBackdrop in App.tsx). Use this, not
      --app-top-nav, for sticky offsets and heights. */
   --app-top-chrome: max(var(--app-top-nav), env(safe-area-inset-top, 0px));
-  /* Extra room below the status-bar inset before the header's content.
-     iOS 26 draws a soft blur under the status bar of an installed app that
-     reaches past safe-area-inset-top and blurred the band switcher. 0px when
-     there is no inset (browser tab, Android, desktop). */
-  --app-status-bar-gap: min(14px, env(safe-area-inset-top, 0px));
   /* A page that fills the screen between the bars (it used to be 100vh - 80px). */
   --app-page-min-height: calc(100vh - var(--app-top-chrome) - var(--app-bottom-nav));
 }
