@@ -22,6 +22,7 @@ import { isPermissionDenied } from "../services/permissionError";
 import { canManageEvents } from "../services/bandMembersService";
 import { useBandContext } from "../context/useBandContext";
 import { Select } from "./ui/Select";
+import { SecondaryButton } from "./ui/buttons";
 
 type ConfirmState = { title: string; message: string; confirmLabel: string; action: () => Promise<void> };
 
@@ -414,6 +415,10 @@ const ShowDetailView: FC = () => {
                   <SetlistHeaderActions>
                     {/* Same snapshot as the setlist's own detail (A3). */}
                     <OfflineDownloadAction setlistId={setlist.id} setlistName={setlist.name} variant="show" />
+                    <ViewSetlistLink as={Link} to={`/setlists/${setlist.id}`}>
+                      <i className="bi bi-list-ul" aria-hidden="true"></i>
+                      {t("shows.viewSetlist")}
+                    </ViewSetlistLink>
                     {setlistSongs.length > 0 && (
                       <PerformButton onClick={handlePerformSetlist}>
                         <i className="bi bi-play-circle"></i>
@@ -882,6 +887,16 @@ const SetlistTitle = styled.h3`
 
   i {
     color: ${theme.colors.brand.primary};
+  }
+`;
+
+const ViewSetlistLink = styled(SecondaryButton)`
+  padding: ${theme.space[2]} ${theme.space[3]};
+  font-size: ${theme.fontSizes.bodySm};
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-text-primary);
   }
 `;
 

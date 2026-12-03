@@ -829,6 +829,7 @@
     "lastUsed": "Última vez: {{date}}"
   },
   "shows": {
+    "viewSetlist": "Ver setlist",
     "title": "Shows",
     "subtitle": "Programa y gestiona tus próximos conciertos y presentaciones",
     "addShow": "Agregar Show",

@@ -828,6 +828,7 @@
     "lastUsed": "Last: {{date}}"
   },
   "shows": {
+    "viewSetlist": "View setlist",
     "title": "Shows",
     "subtitle": "Schedule and manage your upcoming gigs and performances",
     "addShow": "Add Show",
