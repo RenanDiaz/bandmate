@@ -1,4 +1,4 @@
-import { getSetlistItemKey, isSongItem, normalizeSetlistStructure, removeSongsWithNotes } from "../services/setlistsService";
+import { getSetlistItemKey, isMedleyMember, isSongItem, normalizeSetlistStructure, removeSongsWithNotes } from "../services/setlistsService";
 import { blockBounds } from "./setlistGroups";
 import type { SetlistItem, SetlistLiveMark, SetlistSongItem } from "../services/setlistsService";
 
