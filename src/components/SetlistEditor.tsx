@@ -53,6 +53,8 @@ import { useSortableSensors } from "../hooks/useSortableSensors";
 import type { MoveTarget } from "../utils/setlistMove";
 import { SetlistRowMenu, type RowMenuAction } from "./setlist-builder/SetlistRowMenu";
 import { MedleyFrame } from "./setlist/MedleyFrame";
+import { LiveMarkBadge } from "./setlist/LiveMarkBadge";
+import { keepAsPlanned } from "../utils/playNext";
 import {
   appendMedley,
   canJoinWithNext,
@@ -164,7 +166,10 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
       )}
       <SongPosition>{index + 1}</SongPosition>
       <SongHeading>
-        <SongTitle>{song.title}</SongTitle>
+        <SongTitle>
+          {song.title}
+          <LiveMarkBadge mark={setlistSong.live} />
+        </SongTitle>
         {song.artist && <SongArtist>{song.artist}</SongArtist>}
       </SongHeading>
       {(song.key || song.tempo || song.duration) && (
@@ -719,6 +724,17 @@ const SetlistEditor: FC = () => {
         icon: "bi-box-arrow-right",
         label: t("setlists.medley.leaveMedley"),
         onSelect: () => handleLeaveMedley(index),
+      });
+    }
+    // Added on stage by Play next: keep it, as if planned (perform-play-next AC15).
+    const item = setlistItems[index];
+    if (isSongItem(item) && item.live) {
+      const songId = item.song_id;
+      actions.push({
+        key: "keep-planned",
+        icon: "bi-check2-circle",
+        label: t("setlists.liveMark.keepAsPlanned"),
+        onSelect: () => setSetlistItems((items) => keepAsPlanned(items, songId)),
       });
     }
     return actions;

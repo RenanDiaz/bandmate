@@ -162,6 +162,8 @@ type SongRow = {
   /** null for a medley member: the medley carries the number (setlist-medleys §3.3). */
   number: number | null;
   song: Song;
+  /** The song's title, with "(encore)" / "(added live)" when Play next added it on stage. */
+  title: string;
   notes?: string;
   start: number | null;
   member?: boolean;
@@ -206,6 +208,7 @@ function buildRows(input: SetlistTextInput, options: SetlistTextOptions, t: Tran
       const song = input.songsById.get(item.song_id);
       if (!song) continue;
       const notes = item.notes?.trim() || undefined;
+      const title = item.live ? `${song.title} ${t(`setlists.liveMark.${item.live.kind}Suffix`)}` : song.title;
       if (itemMedleyId !== null) {
         // One numbered line per medley, opened by its first member that still exists.
         if (!medleyRow) {
@@ -221,13 +224,13 @@ function buildRows(input: SetlistTextInput, options: SetlistTextOptions, t: Tran
           };
           rows.push(medleyRow);
         }
-        medleyRow.titles = medleyRow.titles ? `${medleyRow.titles} → ${song.title}` : song.title;
+        medleyRow.titles = medleyRow.titles ? `${medleyRow.titles} → ${title}` : title;
         medleyRow.seconds += song.duration || 0;
-        if (notes) medleyRow.memberNotes.push({ title: song.title, notes });
-        rows.push({ kind: "song", number: null, song, notes, start: null, member: true });
+        if (notes) medleyRow.memberNotes.push({ title, notes });
+        rows.push({ kind: "song", number: null, song, title, notes, start: null, member: true });
       } else {
         number += 1;
-        rows.push({ kind: "song", number, song, notes, start });
+        rows.push({ kind: "song", number, song, title, notes, start });
       }
       if (section) section.seconds += song.duration || 0;
       start = start !== null && song.duration ? start + song.duration : null;
@@ -372,7 +375,7 @@ function stageBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean, t
     } else if (row.kind === "song") {
       if (row.member) continue;
       const details = songDetails(row, options, hoisted);
-      lines.push([`${String(row.number).padStart(width)}`, row.song.title, ...details].join(GAP));
+      lines.push([`${String(row.number).padStart(width)}`, row.title, ...details].join(GAP));
       if (options.notes && row.notes) lines.push(`${indent}${row.notes}`);
     } else if (row.kind === "section") {
       pushSectionGap(lines);
@@ -402,7 +405,7 @@ function messageBody(rows: Row[], options: SetlistTextOptions, hoisted: boolean,
     if (row.kind === "song") {
       if (row.member) continue;
       const details = songDetails(row, options, hoisted);
-      lines.push(`${row.number}. ${row.song.title}${details.length ? ` (${details.join(" · ")})` : ""}`);
+      lines.push(`${row.number}. ${row.title}${details.length ? ` (${details.join(" · ")})` : ""}`);
       if (options.notes && row.notes) lines.push(`   _${row.notes}_`);
     } else if (row.kind === "section") {
       pushSectionGap(lines);
@@ -456,8 +459,8 @@ function technicalBody(rows: Row[], options: SetlistTextOptions, hoisted: boolea
             ? medleyName(row, t)
             : t("setlists.medley.medley")
           : row.member
-            ? `  ${row.song.title}`
-            : row.song.title,
+            ? `  ${row.title}`
+            : row.title,
     },
   ];
   if (options.artist && !hoisted) {

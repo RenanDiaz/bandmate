@@ -60,7 +60,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 - Start from any song of a setlist ("Start performance here" in the setlist view); exiting returns to the page you came from
 - Perform a single song straight from the song library (chords, lyrics, sheet music, backing track)
 - Real-time sync: one host drives the song position, every bandmate follows
-- Play next: pick the next song on stage — from the rest of the setlist, the band's library or another of your bands (copied into this band, its sheet music following in the background) — in a few taps or with a page turner; Next on the last song becomes Encore, and a free-order switch asks for the next song at the end of each one. Songs added on stage are saved in the setlist, marked encore or added live, and sync viewers follow
+- Play next: pick the next song on stage — from the rest of the setlist, the band's library or another of your bands (copied into this band, its sheet music following in the background) — in a few taps or with a page turner; Next on the last song becomes Encore, and a free-order switch asks for the next song at the end of each one. Songs added on stage are saved in the setlist, marked encore or added live (shown in the setlist, its print and text export; "Remove songs added live" undoes them before reusing a setlist), and sync viewers follow
 - Show clock: how long the show has been running, started by the first song's backing track or by hand; stop and reset it after a soundcheck
 - Local backing tracks (audio stays on the device)
 
@@ -227,7 +227,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) — spec (implemented, validation pending): sheet music management (library badges and filters, edit and replace a PDF, multi-upload, band import matched by title)
 - [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy, fill an existing song)
 - [docs/specs/venue-suggestions.md](docs/specs/venue-suggestions.md) — spec (implemented, manual validation pending): venue and rehearsal-place suggestions
-- [docs/specs/perform-play-next.md](docs/specs/perform-play-next.md) — spec (Phases 1–2 implemented, manual validation pending): Play next in performance mode — encores and free order, from the setlist, the band library or another of your bands
+- [docs/specs/perform-play-next.md](docs/specs/perform-play-next.md) — spec (Phases 1–3 implemented, manual validation pending): Play next in performance mode — encores and free order, from the setlist, the band library or another of your bands
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
 - [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (implemented): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard

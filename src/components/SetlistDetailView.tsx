@@ -27,7 +27,7 @@ import {
   getSetlistItemKey,
   withoutMissingSongs,
 } from "../services/setlistsService";
-import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
+import type { Setlist, SetlistItem, SetlistSongItem, SetlistLiveMark, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
 import type { Song, UpdateSongInput } from "../services/songsService";
 import { getSheetMusicSummary, type SheetMusicSummary } from "../services/songSheetMusicService";
@@ -57,6 +57,9 @@ import { useSortableSensors } from "../hooks/useSortableSensors";
 import { useOfflineUpdateCheckOnOpen } from "../hooks/useOfflineUpdateCheck";
 import type { MoveTarget } from "../utils/setlistMove";
 import { MedleyFrame } from "./setlist/MedleyFrame";
+import { LiveMarkBadge } from "./setlist/LiveMarkBadge";
+import { ConfirmModal } from "./ConfirmModal";
+import { liveAdditions, withoutLiveAdditions } from "../utils/playNext";
 import {
   groupSetlistItems,
   groupSortableId,
@@ -332,6 +335,8 @@ interface SortableSongCardProps {
   song: Song;
   index: number;
   notes?: string;
+  /** Added on stage by Play next. */
+  live?: SetlistLiveMark;
   formatDuration: (seconds: number) => string;
   /** Position in the full item list (songs and special items). */
   itemIndex: number;
@@ -345,6 +350,7 @@ const SortableSongCard: FC<SortableSongCardProps> = ({
   song,
   index,
   notes,
+  live,
   formatDuration,
   itemIndex,
   menuIndex,
@@ -379,7 +385,10 @@ const SortableSongCard: FC<SortableSongCardProps> = ({
         )}
       </SongPositionWrapper>
       <SongInfo>
-        <SongTitle>{song.title}</SongTitle>
+        <SongTitle>
+          {song.title}
+          <LiveMarkBadge mark={live} />
+        </SongTitle>
         {song.artist && <SongArtist>{song.artist}</SongArtist>}
         {notes && (
           <SongNotes>
@@ -590,6 +599,10 @@ const SetlistDetailView: FC = () => {
   // Edit setlist modal state
   const [showEditModal, setShowEditModal] = useState(false);
 
+  // "Remove songs added live" (perform-play-next AC15)
+  const [showRemoveLive, setShowRemoveLive] = useState(false);
+  const [removingLive, setRemovingLive] = useState(false);
+
   // Edit song modal state
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isEditSongModalOpen, setIsEditSongModalOpen] = useState(false);
@@ -689,6 +702,29 @@ const SetlistDetailView: FC = () => {
 
   const handleMoveGroup = (sortableId: string, target: MoveTarget) => {
     setSetlistItems((items) => moveGroupTo(items, sortableId, target));
+  };
+
+  const handleRemoveLiveAdditions = async () => {
+    if (!setlist) return;
+    const kept = withoutLiveAdditions(setlistItems);
+    if (kept === setlistItems) {
+      setShowRemoveLive(false);
+      return;
+    }
+    const removed = setlistItems.length - kept.length;
+    setRemovingLive(true);
+    try {
+      const saved = await updateSetlist(setlist.id, { songs: kept });
+      setSetlist({ ...setlist, ...saved, songs: kept });
+      setSetlistItems(kept);
+      setShowRemoveLive(false);
+      toast.success(t("setlists.liveMark.removed", { count: removed }));
+    } catch (error) {
+      console.error("Failed to remove the songs added live:", error);
+      toast.error(isPermissionDenied(error) ? t("common.noPermission") : t("setlists.liveMark.removeError"));
+    } finally {
+      setRemovingLive(false);
+    }
   };
 
   const handleSaveOrder = async () => {
@@ -1026,6 +1062,8 @@ const SetlistDetailView: FC = () => {
               onExport={() => setShowExportModal(true)}
               onYouTube={() => setShowYouTubeModal(true)}
               onPropose={() => setShowProposeModal(true)}
+              liveAddedCount={liveAdditions(setlistItems).length}
+              onRemoveLiveAdded={() => setShowRemoveLive(true)}
             />
           </HeaderRow>
 
@@ -1124,6 +1162,7 @@ const SetlistDetailView: FC = () => {
                           song={song}
                           index={songNumber - 1}
                           notes={getSetlistSongNotes(song.id)}
+                          live={item.live}
                           formatDuration={formatDuration}
                           itemIndex={itemIndex}
                           menuIndex={groupIndex}
@@ -1171,7 +1210,10 @@ const SetlistDetailView: FC = () => {
                         )}
                       </SongPositionWrapper>
                       <SongInfo>
-                        <SongTitle>{song.title}</SongTitle>
+                        <SongTitle>
+                          {song.title}
+                          <LiveMarkBadge mark={item.live} />
+                        </SongTitle>
                         {song.artist && <SongArtist>{song.artist}</SongArtist>}
                         {notes && (
                           <SongNotes>
@@ -1544,6 +1586,25 @@ const SetlistDetailView: FC = () => {
           prefillType="setlist_proposal"
         />
       )}
+
+      <ConfirmModal
+        isOpen={showRemoveLive}
+        title={t("setlists.liveMark.removeTitle")}
+        message={t("setlists.liveMark.removeMessage", { count: liveAdditions(setlistItems).length })}
+        confirmLabel={t("setlists.liveMark.removeConfirm")}
+        busy={removingLive}
+        onConfirm={handleRemoveLiveAdditions}
+        onClose={() => setShowRemoveLive(false)}
+      >
+        <RemoveLiveList>
+          {liveAdditions(setlistItems).map((item) => (
+            <li key={item.song_id}>
+              {getSongById(item.song_id)?.title ?? t("setlists.liveMark.unknownSong")}
+              <LiveMarkBadge mark={item.live} />
+            </li>
+          ))}
+        </RemoveLiveList>
+      </ConfirmModal>
 
       {/* Edit Setlist Modal */}
       <EditSetlistModal
@@ -2531,6 +2592,16 @@ const ChangeIcon = styled.div`
 
 const ChangeContent = styled.div`
   flex: 1;
+`;
+
+const RemoveLiveList = styled.ul`
+  margin: ${theme.space[3]} 0 0;
+  padding-left: ${theme.space[5]};
+  color: var(--color-text-primary);
+
+  li + li {
+    margin-top: ${theme.space[1]};
+  }
 `;
 
 const ChangeSongTitle = styled.div`

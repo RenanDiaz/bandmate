@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { SetlistItem } from "../../services/setlistsService";
-import { applyPlayNextOp, foldSearch, groupEnd, groupStart, otherBandGroups, playNextGroups, playNextOp } from "../playNext";
+import {
+  applyPlayNextOp,
+  foldSearch,
+  groupEnd,
+  groupStart,
+  keepAsPlanned,
+  liveAdditions,
+  otherBandGroups,
+  playNextGroups,
+  playNextOp,
+  withoutLiveAdditions,
+} from "../playNext";
 
 const NOW = new Date("2026-12-06T22:00:00.000Z");
 
@@ -160,5 +171,37 @@ describe("otherBandGroups (Phase 2, AC11)", () => {
     expect(otherBandGroups(songs, bands, "besame").map((g) => g.songs.map((c) => c.song.id))).toEqual([["2"]]);
     expect(otherBandGroups(songs, bands, "velaz")[0].songs[0].song.id).toBe("2");
     expect(otherBandGroups(songs, bands, "nothing")).toEqual([]);
+  });
+});
+
+describe("after the show (Phase 3, AC15)", () => {
+  const added = { kind: "added" as const, added_at: "2026-12-06T22:00:00Z" };
+  const encore = { kind: "encore" as const, added_at: "2026-12-06T23:00:00Z" };
+  const ITEMS2: SetlistItem[] = [
+    song("a", 0),
+    song("x", 1, { live: added }),
+    medley("b", 2, "m"),
+    { type: "song", song_id: "y", position: 3, medley: { id: "m" }, live: added } as SetlistItem,
+    brk("br", 4),
+    song("z", 5, { live: encore }),
+  ];
+
+  it("liveAdditions lists the marked songs", () => {
+    expect(liveAdditions(ITEMS2).map((item) => item.song_id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("withoutLiveAdditions removes only them, renumbers and dissolves a medley left with one member", () => {
+    const kept = withoutLiveAdditions(ITEMS2);
+    expect(ids(kept)).toEqual(["a", "b", "br"]);
+    expect(kept.map((item) => item.position)).toEqual([0, 1, 2]);
+    expect((kept[1] as { medley?: unknown }).medley).toBeUndefined();
+    expect(withoutLiveAdditions(BASE)).toBe(BASE);
+  });
+
+  it("keepAsPlanned clears one song's mark and nothing else", () => {
+    const next = keepAsPlanned(ITEMS2, "z");
+    expect((next[5] as { live?: unknown }).live).toBeUndefined();
+    expect(next[1]).toBe(ITEMS2[1]);
+    expect(keepAsPlanned(ITEMS2, "a")).toBe(ITEMS2);
   });
 });

@@ -239,3 +239,30 @@ export function otherBandGroups<S extends PlayNextSong & { band_id: number }>(
         .map((song) => ({ song })),
     }));
 }
+
+/** The song items Play next added on stage (Phase 3, AC15). */
+export function liveAdditions(items: readonly SetlistItem[]): SetlistSongItem[] {
+  return items.filter((item): item is SetlistSongItem => isSongItem(item) && item.live !== undefined);
+}
+
+/**
+ * `items` without the songs added on stage, renumbered, medleys normalized
+ * (AC15). Moves made in free order are not undone: the planned order is not
+ * kept anywhere. Same array when nothing was added.
+ */
+export function withoutLiveAdditions(items: SetlistItem[]): SetlistItem[] {
+  if (liveAdditions(items).length === 0) return items;
+  const kept = items
+    .filter((item) => !(isSongItem(item) && item.live))
+    .map((item, position) => (item.position === position ? item : { ...item, position }));
+  return normalizeMedleys(kept);
+}
+
+/** `items` with one song's live mark cleared ("Keep as planned", AC15). Same array when it has none. */
+export function keepAsPlanned(items: SetlistItem[], songId: string): SetlistItem[] {
+  const index = items.findIndex((item) => isSongItem(item) && item.song_id === songId && item.live);
+  if (index === -1) return items;
+  const planned: SetlistSongItem = { ...(items[index] as SetlistSongItem) };
+  delete planned.live;
+  return items.map((item, i) => (i === index ? planned : item));
+}

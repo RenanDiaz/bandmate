@@ -137,4 +137,17 @@ describe("SetlistHeaderActions (spec §2.2–2.3)", () => {
     expect(edit()).toHaveProperty("disabled", true);
     expect(more()).toHaveProperty("disabled", true);
   });
+
+  it("offers Remove songs added live to editors only when there are some (perform-play-next AC15)", async () => {
+    const onRemoveLiveAdded = vi.fn();
+    renderActions({ liveAddedCount: 2, onRemoveLiveAdded });
+    await userEvent.click(item(await openMenu(), "Remove the 2 songs added live"));
+    expect(onRemoveLiveAdded).toHaveBeenCalled();
+    cleanup();
+    renderActions({ liveAddedCount: 0, onRemoveLiveAdded });
+    expect(itemNames(await openMenu()).some((name) => name?.includes("added live"))).toBe(false);
+    cleanup();
+    renderActions({ canEdit: false, liveAddedCount: 2, onRemoveLiveAdded });
+    expect(itemNames(await openMenu()).some((name) => name?.includes("added live"))).toBe(false);
+  });
 });

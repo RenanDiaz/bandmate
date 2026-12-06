@@ -462,11 +462,13 @@ export async function duplicateSetlist(
   options: { description?: string } = {}
 ): Promise<Setlist> {
   const source = await getSetlist(sourceId);
-  const items = source.songs.map((item, position) =>
-    isSongItem(item)
-      ? { ...item, position }
-      : { ...item, id: generateSetlistItemId(), position }
-  );
+  // A copy is a new plan: songs added on stage stay, as planned songs (no live mark).
+  const items = source.songs.map((item, position) => {
+    if (!isSongItem(item)) return { ...item, id: generateSetlistItemId(), position };
+    const planned: SetlistSongItem = { ...item, position };
+    delete planned.live;
+    return planned;
+  });
   return createSetlist({
     band_id: source.band_id,
     name,

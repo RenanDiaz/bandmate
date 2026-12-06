@@ -821,6 +821,25 @@
       "badgeUnnamed": "Medley · {{position}}/{{size}}",
       "upNextMember": "medley {{position}}/{{size}}",
       "dissolved": "The medley was ungrouped: a medley needs two songs"
+    },
+    "liveMark": {
+      "encore": "Encore",
+      "added": "Added live",
+      "encoreHint": "Played as an encore: added on stage with Play next",
+      "addedHint": "Added on stage with Play next",
+      "encoreSuffix": "(encore)",
+      "addedSuffix": "(added live)",
+      "removeAll_one": "Remove the song added live",
+      "removeAll_other": "Remove the {{count}} songs added live",
+      "removeTitle": "Remove the songs added live?",
+      "removeMessage_one": "This song was added on stage with Play next. It leaves this setlist (it stays in the band's songs). The order changed on stage is kept.",
+      "removeMessage_other": "These {{count}} songs were added on stage with Play next. They leave this setlist (they stay in the band's songs). The order changed on stage is kept.",
+      "removeConfirm": "Remove",
+      "removed_one": "Removed the song added live",
+      "removed_other": "Removed {{count}} songs added live",
+      "removeError": "Couldn't remove the songs added live. Try again.",
+      "unknownSong": "Unknown song",
+      "keepAsPlanned": "Keep as planned"
     }
   },
   "places": {

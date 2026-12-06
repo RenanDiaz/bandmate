@@ -66,6 +66,17 @@ describe("duplicateSetlist", () => {
     ]);
   });
 
+  it("keeps songs added on stage as planned songs (no live mark, perform-play-next)", async () => {
+    sourceRow = {
+      ...sourceRow,
+      songs: [{ type: "song", song_id: "x", position: 0, live: { kind: "encore", added_at: "2026-12-06T23:00:00Z" } }],
+    };
+    await duplicateSetlist("src-1", "Copy");
+    const [song] = inserted[0].songs as Record<string, unknown>[];
+    expect(song).toMatchObject({ song_id: "x", position: 0 });
+    expect(song).not.toHaveProperty("live");
+  });
+
   it("gives the special items new ids", async () => {
     await duplicateSetlist("src-1", "Copy");
     const ids = (inserted[0].songs as { id?: string }[]).map((item) => item.id);

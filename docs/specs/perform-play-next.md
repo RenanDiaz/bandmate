@@ -1,6 +1,6 @@
 # Spec: Play next — encores and free order in performance mode
 
-> **Status:** Phases 1–2 implemented (PRs 1.1, 1.2, 2.1), manual validation pending; Phases 3–4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
+> **Status:** Phases 1–3 implemented (PRs 1.1, 1.2, 2.1, 3.1), manual validation pending; Phase 4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
 > **Origin:** two situations on stage, in performance mode:
 > 1. "Llegamos al final y piden otra, y vamos a tocar otra canción que no está
 >    en el setlist, pero sí en songs (o quizás en el songbook de otra de mis
@@ -335,9 +335,21 @@ Performance view changes: Play next button (top bar, `bi-plus-circle`),
 free order switch in the setlist panel header, "Not saved — Retry" in the
 top bar.
 
-Badges (Phase 3): `LiveMarkBadge` reused by the detail, offline detail,
-printable setlist and `setlistText` (`(encore)` / `(added live)` suffix in
-every layout).
+Badges (Phase 3, as built): `LiveMarkBadge` (`src/components/setlist/`,
+"Encore" purple / "Added live" cyan pill, hint on hover) in the setlist
+detail (both modes), the offline detail and the editor's song rows. The
+printable setlist and `setlistText` (every layout, medley member titles
+included) print a suffix instead: `(encore)` / `(added live)`. The
+printable medley line keeps plain member titles.
+
+Cleanup (Phase 3): **Remove songs added live (n)** in the detail's ⋯ menu
+(editors, only when there are marked songs) → `ConfirmModal` listing them
+→ `updateSetlist` with `withoutLiveAdditions(items)` (drops the marked
+songs, renumbers, `normalizeMedleys`; the moves of free order stay).
+The editor's row ⋮ has **Keep as planned** on a marked song
+(`keepAsPlanned`, saved with the editor's Save). **Copy of…**
+(`duplicateSetlist`) drops the marks: a copy is a new plan, and last
+night's encores become planned songs in it.
 
 ### 3.6 Sync
 
@@ -403,7 +415,10 @@ before the setlist is reused.
 text export layouts show the badges; Remove songs added live leaves the
 planned songs.
 
-- **PR 3.1 — Badges and cleanup.**
+- **PR 3.1 — Badges and cleanup.** `LiveMarkBadge`, the text export and
+  print suffix, `liveAdditions` / `withoutLiveAdditions` / `keepAsPlanned`
+  (`playNext.ts`), the detail's menu item + confirmation, the editor's
+  Keep as planned, marks dropped by `duplicateSetlist`. No migration.
 
 ### Phase 4 — Offline (postponable)
 

@@ -822,6 +822,25 @@
       "badgeUnnamed": "Medley · {{position}}/{{size}}",
       "upNextMember": "medley {{position}}/{{size}}",
       "dissolved": "El medley se desagrupó: un medley necesita dos canciones"
+    },
+    "liveMark": {
+      "encore": "Encore",
+      "added": "Agregada en vivo",
+      "encoreHint": "Tocada como encore: agregada en el escenario con Tocar después",
+      "addedHint": "Agregada en el escenario con Tocar después",
+      "encoreSuffix": "(encore)",
+      "addedSuffix": "(agregada en vivo)",
+      "removeAll_one": "Quitar la canción agregada en vivo",
+      "removeAll_other": "Quitar las {{count}} canciones agregadas en vivo",
+      "removeTitle": "¿Quitar las canciones agregadas en vivo?",
+      "removeMessage_one": "Esta canción se agregó en el escenario con Tocar después. Sale de este setlist (sigue en las canciones de la banda). El orden que cambió en el escenario se mantiene.",
+      "removeMessage_other": "Estas {{count}} canciones se agregaron en el escenario con Tocar después. Salen de este setlist (siguen en las canciones de la banda). El orden que cambió en el escenario se mantiene.",
+      "removeConfirm": "Quitar",
+      "removed_one": "Se quitó la canción agregada en vivo",
+      "removed_other": "Se quitaron {{count}} canciones agregadas en vivo",
+      "removeError": "No se pudieron quitar las canciones agregadas en vivo. Inténtalo de nuevo.",
+      "unknownSong": "Canción desconocida",
+      "keepAsPlanned": "Dejar como planeada"
     }
   },
   "places": {
