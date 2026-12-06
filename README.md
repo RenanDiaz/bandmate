@@ -227,7 +227,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/sheet-music-management.md](docs/specs/sheet-music-management.md) — spec (implemented, validation pending): sheet music management (library badges and filters, edit and replace a PDF, multi-upload, band import matched by title)
 - [docs/specs/copy-songs-between-bands.md](docs/specs/copy-songs-between-bands.md) — spec (implemented, validation pending): copy songs between your own bands (suggestions while adding a song, duplicate warning, bulk copy, fill an existing song)
 - [docs/specs/venue-suggestions.md](docs/specs/venue-suggestions.md) — spec (implemented, manual validation pending): venue and rehearsal-place suggestions
-- [docs/specs/perform-play-next.md](docs/specs/perform-play-next.md) — spec (Phases 1–3 implemented, manual validation pending): Play next in performance mode — encores and free order, from the setlist, the band library or another of your bands
+- [docs/specs/perform-play-next.md](docs/specs/perform-play-next.md) — spec (Phases 1–3 implemented and validated; Phase 4, offline, not started): Play next in performance mode — encores and free order, from the setlist, the band library or another of your bands
 - [docs/specs/app-header.md](docs/specs/app-header.md) — spec (implemented): lighter app header (About out of the nav, one link list, desktop from `lg`)
 - [docs/specs/app-navigation.md](docs/specs/app-navigation.md) — spec (implemented): side and bottom navigation (bottom tab bar on phones, rail on tablets, sidebar on desktop)
 - [docs/specs/my-upcoming-events.md](docs/specs/my-upcoming-events.md) — spec (implemented): my upcoming events across bands on the dashboard

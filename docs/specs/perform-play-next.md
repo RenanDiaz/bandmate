@@ -1,6 +1,6 @@
 # Spec: Play next — encores and free order in performance mode
 
-> **Status:** Phases 1–3 implemented (PRs 1.1, 1.2, 2.1, 3.1), manual validation pending; Phase 4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
+> **Status:** Phases 1–3 implemented (PRs 1.1, 1.2, 2.1, 3.1) and validated in production (the migration is applied); Phase 4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
 > **Origin:** two situations on stage, in performance mode:
 > 1. "Llegamos al final y piden otra, y vamos a tocar otra canción que no está
 >    en el setlist, pero sí en songs (o quizás en el songbook de otra de mis
