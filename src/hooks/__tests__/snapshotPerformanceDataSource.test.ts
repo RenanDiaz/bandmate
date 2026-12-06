@@ -349,6 +349,31 @@ describe("snapshot source: reorder write-through (B12)", () => {
     expect(await getSnapshot("s1")).toEqual(before);
   });
 
+  it("commitSetlist (Play next) emits the saved setlist and patches the snapshot", async () => {
+    online = true;
+    const session = open();
+    await session.load(new AbortController().signal);
+    await vi.waitFor(async () => expect((await getSnapshotMeta("s1"))?.lastCheckedAt).toBeTruthy());
+    await flush(60);
+    const emitted: PerformanceRows[] = [];
+    session.subscribe((rows) => emitted.push(rows));
+    const saved = {
+      ...setlistRow(),
+      songs: normalizeSetlistItems([
+        { type: "song", song_id: "b", position: 0 },
+        { type: "song", song_id: "a", position: 1 },
+      ]),
+      updated_at: "2026-12-06T22:00:00Z",
+    };
+    server.setlist = structuredClone(saved);
+    await session.commitSetlist(saved);
+    expect(emitted[0]?.setlist.updated_at).toBe("2026-12-06T22:00:00Z");
+    const snapshot = await getSnapshot("s1");
+    expect(snapshot?.setlist.songs.map((i) => ("song_id" in i ? i.song_id : i.id))).toEqual(["b", "a"]);
+    expect((await getSnapshotMeta("s1"))?.fingerprint.setlistUpdatedAt).toBe("2026-12-06T22:00:00Z");
+    await flush(60);
+  });
+
   it("offline, saveOrder rejects without a request", async () => {
     const session = open();
     await session.load(new AbortController().signal);

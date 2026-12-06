@@ -47,9 +47,13 @@ function data(overrides: Partial<PerformanceData>): PerformanceData {
     saveOrder: vi.fn(),
     onSheetMusicUploaded: vi.fn(),
     retryStaleSheetMusic: vi.fn(),
+    playNext: vi.fn(),
+    playNextStatus: "idle",
+    retryPlayNext: vi.fn(),
+    refreshSetlist: vi.fn(async () => undefined),
     source: "network",
     unavailableSheetMusicIds: new Set(),
-    capabilities: { canReorder: true, canUpload: true, canSync: true, canEditNotes: true },
+    capabilities: { canReorder: true, canUpload: true, canSync: true, canEditNotes: true, canPlayNext: true },
     ...overrides,
   };
 }
@@ -61,7 +65,7 @@ const songData = () =>
     setlist: songSetlist,
     items: songSetlist.songs,
     songsById: { x },
-    capabilities: { canReorder: false, canUpload: true, canSync: false, canEditNotes: false },
+    capabilities: { canReorder: false, canUpload: true, canSync: false, canEditNotes: false, canPlayNext: false },
   });
 
 const BAND = { ...testBand(7), user_role: "member" as const };

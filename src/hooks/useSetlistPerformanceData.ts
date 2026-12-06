@@ -2,9 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBandContext } from "../context/useBandContext";
 import { useToast } from "../context/useToast";
-import { withoutMissingSongs, type Setlist, type SetlistItem } from "../services/setlistsService";
+import {
+  getSetlist,
+  SetlistConflictError,
+  updateSetlistItemsIfUnchanged,
+  withoutMissingSongs,
+  type Setlist,
+  type SetlistItem,
+} from "../services/setlistsService";
 import type { Song } from "../services/songsService";
-import type { SheetMusic } from "../services/songSheetMusicService";
+import { getSheetMusicForSongs, type SheetMusic } from "../services/songSheetMusicService";
+import type { PlayNextWriteOp } from "../utils/playNext";
+import { PlayNextController, type PlayNextWriteStatus } from "./playNextController";
 import { networkPerformanceDataSource, type PerformanceLoadError } from "./performanceDataSource";
 import { createSnapshotPerformanceDataSource } from "./snapshotPerformanceDataSource";
 import { createSongPerformanceDataSource } from "./songPerformanceDataSource";
@@ -70,6 +79,18 @@ export interface PerformanceData {
   unavailableSheetMusicIds: ReadonlySet<string>;
   /** §8.3: enforced by the view (offline and guest gating). */
   capabilities: PerformanceCapabilities;
+  /**
+   * Play next (docs/specs/perform-play-next.md): applies the pick at once
+   * (`items` and `songsById` include it on the next render) and saves it in
+   * the background. `song`: the library row of an inserted song.
+   */
+  playNext: (op: PlayNextWriteOp, song?: Song) => void;
+  /** `saving` while picks are being written, `failed` when one could not be (kept on this device). */
+  playNextStatus: PlayNextWriteStatus;
+  /** Writes the picks a failed save left pending. */
+  retryPlayNext: () => void;
+  /** A sync viewer: re-read the setlist after the host changed it. Never rejects. */
+  refreshSetlist: () => Promise<void>;
 }
 
 const LOADING: PerformanceDataState = {
@@ -123,6 +144,11 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
   const retryingSessionRef = useRef<unknown>(null);
   const pdfAbortRef = useRef<AbortController | null>(null);
   const pdfReleaseRef = useRef<(() => void) | null>(null);
+  const playNextRef = useRef<PlayNextController | null>(null);
+  const [playNextState, setPlayNextState] = useState<{ version: number; status: PlayNextWriteStatus }>({
+    version: 0,
+    status: "idle",
+  });
 
   useEffect(() => {
     if (!target) return;
@@ -141,8 +167,27 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     setState(controller.getState());
     const unsubscribe = controller.subscribe(() => setState(controller.getState()));
 
+    const playNext = new PlayNextController({
+      getBaseSetlist: () => controller.getState().rows?.setlist ?? null,
+      write: updateSetlistItemsIfUnchanged,
+      isConflict: (error) => error instanceof SetlistConflictError,
+      reread: getSetlist,
+      commit: async (saved) => {
+        await controller.getSession()?.commitSetlist(saved);
+      },
+      loadSheetMusic: async (songId) => (await getSheetMusicForSongs([songId]))[songId] ?? [],
+    });
+    playNextRef.current = playNext;
+    setPlayNextState({ version: playNext.getVersion(), status: playNext.getStatus() });
+    const unsubscribePlayNext = playNext.subscribe(() =>
+      setPlayNextState({ version: playNext.getVersion(), status: playNext.getStatus() })
+    );
+
     return () => {
       unsubscribe();
+      unsubscribePlayNext();
+      playNext.dispose();
+      if (playNextRef.current === playNext) playNextRef.current = null;
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
       pdfAbortRef.current?.abort();
@@ -159,7 +204,14 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     wasOnlineRef.current = isOnline;
   }, [isOnline]);
 
-  const rows = state.rows;
+  // Picks not saved yet are applied on top of the session's rows.
+  const playNextVersion = playNextState.version;
+  const rows = useMemo(
+    () => (state.rows && playNextRef.current ? playNextRef.current.overlay(state.rows) : state.rows),
+    // playNextVersion: the overlay changes without the rows changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.rows, playNextVersion]
+  );
   const setlist = rows?.setlist ?? null;
   const source = state.source;
 
@@ -240,6 +292,22 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
       });
   }, []);
 
+  const playNext = useCallback((op: PlayNextWriteOp, song?: Song) => {
+    playNextRef.current?.pick(op, song);
+  }, []);
+
+  const retryPlayNext = useCallback(() => {
+    playNextRef.current?.retry();
+  }, []);
+
+  const refreshSetlist = useCallback(async () => {
+    try {
+      await controllerRef.current?.getSession()?.refreshSetlist();
+    } catch (err) {
+      console.warn("Setlist not refreshed:", err);
+    }
+  }, []);
+
   const role = selectedBand?.user_role;
   const capabilities = useMemo(
     () => performanceCapabilities({ role, isOnline, target: target ?? { kind: "setlist", setlistId: "" } }),
@@ -265,5 +333,9 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     source,
     unavailableSheetMusicIds: rows?.unavailableSheetMusicIds ?? NO_UNAVAILABLE,
     capabilities,
+    playNext,
+    playNextStatus: playNextState.status,
+    retryPlayNext,
+    refreshSetlist,
   };
 }
