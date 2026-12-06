@@ -88,10 +88,24 @@ export function PlayNextSheetBody<S extends PlayNextSong, O extends PlayNextSong
     opts: { id: string; onPick: () => void; action?: string; pdfs?: boolean }
   ) => {
     const { id } = opts;
+    const { medley } = candidate;
     const meta = [candidate.song.key, candidate.song.tempo ? t("performance.playNext.bpm", { tempo: candidate.song.tempo }) : null]
       .filter(Boolean)
       .join(" · ");
-    const pdfs = opts.pdfs === false ? undefined : props.pdfCount(candidate.song.id);
+    const pdfs = opts.pdfs === false ? undefined : pdfTotal(medley ? medley.songs : [candidate.song]);
+    // A medley is one row, like the setlist detail: "Medley: label" over its
+    // members, or the members' titles over "Medley · 3 songs".
+    const memberTitles = medley?.songs.map((song) => song.title).join(" → ");
+    const title = medley
+      ? medley.label
+        ? t("setlists.medley.named", { label: medley.label })
+        : memberTitles
+      : candidate.song.title;
+    const subtitle = medley
+      ? medley.label
+        ? memberTitles
+        : `${t("setlists.medley.medley")} · ${t("setlists.medley.memberCount", { count: medley.songs.length })}`
+      : [candidate.song.artist, meta].filter(Boolean).join(" · ");
     return (
       <Row
         key={id}
@@ -102,13 +116,12 @@ export function PlayNextSheetBody<S extends PlayNextSong, O extends PlayNextSong
         $highlighted={highlighted === id}
         onMouseEnter={() => props.onHighlight(id)}
         onClick={opts.onPick}
-        data-testid="play-next-row"
+        data-testid={medley ? "play-next-medley-row" : "play-next-row"}
       >
+        {medley && <MedleyIcon className="bi bi-collection-play" aria-hidden="true"></MedleyIcon>}
         <RowMain>
-          <RowTitle>{candidate.song.title}</RowTitle>
-          {(candidate.song.artist || meta) && (
-            <RowMeta>{[candidate.song.artist, meta].filter(Boolean).join(" · ")}</RowMeta>
-          )}
+          <RowTitle>{title}</RowTitle>
+          {subtitle && <RowMeta>{subtitle}</RowMeta>}
         </RowMain>
         {pdfs !== undefined && pdfs > 0 && (
           <PdfBadge title={t("performance.playNext.pdfCount", { count: pdfs })}>
@@ -119,6 +132,12 @@ export function PlayNextSheetBody<S extends PlayNextSong, O extends PlayNextSong
         {opts.action && <RowAction>{opts.action}</RowAction>}
       </Row>
     );
+  };
+
+  /** The PDF count of one song or a medley's members; undefined when no song has a count. */
+  const pdfTotal = (songs: readonly PlayNextSong[]) => {
+    const counts = songs.map((song) => props.pdfCount(song.id)).filter((count): count is number => count !== undefined);
+    return counts.length === 0 ? undefined : counts.reduce((sum, count) => sum + count, 0);
   };
 
   const songRow = (candidate: PlayNextCandidate<S>, back = false) =>
@@ -392,6 +411,11 @@ const Row = styled.button<{ $highlighted: boolean }>`
     color: ${theme.colors.brand.primary};
     font-size: ${theme.fontSizes.bodyLg};
   }
+`;
+
+const MedleyIcon = styled.i`
+  color: ${theme.colors.brand.primary};
+  flex-shrink: 0;
 `;
 
 const RowMain = styled.span`

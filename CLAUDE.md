@@ -723,7 +723,9 @@ the offline toolbar and snapshot badge); exit, Escape and load errors go to
   top-bar button or **N**; Next on the last item becomes **Encore**; the
   **free order** switch (setlist panel header, per device, saved in the
   position) opens it at every Next with the setlist's next item pinned
-  first. Never for sync viewers, in reorder mode, offline or for guests.
+  first. A medley is one row of the sheet (`playNextGroups` sets
+  `medley` on its candidate), picked as a block. Never for sync viewers, in
+  reorder mode, offline or for guests.
   **Other bands** (Phase 2): `usePlayNextOtherBands` reads the user's other
   bands' songs once (`getSongsForBands`) and drops what this band already
   has (`createDuplicateFinder`, `src/utils/songMatch.ts`: `findDuplicateSong`

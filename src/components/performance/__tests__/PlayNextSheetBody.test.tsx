@@ -94,6 +94,24 @@ describe("PlayNextSheetBody (perform-play-next §3.5)", () => {
     expect(empty).not.toContain("Every song of the band");
   });
 
+  it("shows a medley as one row: its name over the members, or the members over a count", () => {
+    const members = [s("c"), s("d")];
+    const groups = (label?: string): PlayNextGroups => ({
+      remaining: [{ song: members[0], index: 2, medley: { id: "m", label, songs: members } }],
+      played: [],
+      library: [],
+    });
+    const named = render({ groups: groups("Hits") });
+    expect(named.match(/data-testid="play-next-medley-row"/g)).toHaveLength(1);
+    expect(named).toContain("Medley: Hits");
+    expect(named).toContain("Song c → Song d");
+    expect(named).not.toContain('data-testid="play-next-row"');
+    expect(named).toContain("2</span>");
+    const unnamed = render({ groups: groups() });
+    expect(unnamed).toContain("Song c → Song d");
+    expect(unnamed).toContain("Medley · 2 songs");
+  });
+
   it("marks the highlighted row as selected", () => {
     expect(render({ highlighted: "song:x" })).toMatch(/id="play-next-song:x"[^>]*aria-selected="true"/);
   });
