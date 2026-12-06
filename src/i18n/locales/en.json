@@ -822,6 +822,17 @@
       "upNextMember": "medley {{position}}/{{size}}",
       "dissolved": "The medley was ungrouped: a medley needs two songs"
     },
+    "attachedNotes": {
+      "addBefore": "Add note before",
+      "addAfter": "Add note after",
+      "attachNext": "Attach to next song",
+      "attachPrevious": "Attach to previous song",
+      "detach": "Detach from song",
+      "removeWithNotes_one": "Remove with {{count}} note",
+      "removeWithNotes_other": "Remove with {{count}} notes",
+      "beforeSong": "Note before {{title}}",
+      "afterSong": "Note after {{title}}"
+    },
     "liveMark": {
       "encore": "Encore",
       "added": "Added live",

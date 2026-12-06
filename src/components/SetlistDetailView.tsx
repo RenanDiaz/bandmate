@@ -1,4 +1,4 @@
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLatest } from "../hooks/useLatest";
 import { useParams, useNavigate } from "react-router-dom";
@@ -26,6 +26,8 @@ import {
   isSectionItem,
   getSetlistItemKey,
   withoutMissingSongs,
+  isAttachedNote,
+  attachedNoteAnchorIndex,
 } from "../services/setlistsService";
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistLiveMark, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
 import { getBandSongs, updateSong } from "../services/songsService";
@@ -61,16 +63,20 @@ import { LiveMarkBadge } from "./setlist/LiveMarkBadge";
 import { ConfirmModal } from "./ConfirmModal";
 import { liveAdditions, withoutLiveAdditions } from "../utils/playNext";
 import {
+  blockSortableId,
+  groupSetlistBlocks,
   groupSetlistItems,
-  groupSortableId,
   medleyDuration,
   medleyMemberTitles,
   medleySortableId,
   moveGroup,
   moveGroupTo,
+  regroupAttachedNotes,
   regroupMedleys,
+  type IndexedNote,
   type SetlistMedleyGroup,
 } from "../utils/setlistGroups";
+import { AttachedBlock, AttachedNoteRow } from "./setlist/AttachedNotes";
 import { PlanBar } from "./setlist-builder/PlanBar";
 import { planProgress, normalizeTargetMinutes } from "../utils/setlistPlan";
 import { Select } from "./ui/Select";
@@ -344,6 +350,9 @@ interface SortableSongCardProps {
   menuIndex: number;
   count: number;
   onMove: (index: number, target: MoveTarget) => void;
+  /** Attached notes (setlist-attached-notes §3.2): the block moves as one. */
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
 const SortableSongCard: FC<SortableSongCardProps> = ({
@@ -356,6 +365,8 @@ const SortableSongCard: FC<SortableSongCardProps> = ({
   menuIndex,
   count,
   onMove,
+  before,
+  after,
 }) => {
   const {
     attributes,
@@ -370,9 +381,10 @@ const SortableSongCard: FC<SortableSongCardProps> = ({
     transform: CSS.Transform.toString(transform),
     transition,
   };
+  const inBlock = Boolean(before || after);
 
-  return (
-    <SongCard ref={setNodeRef} style={style} $isDragging={isDragging}>
+  const card = (
+    <SongCard ref={inBlock ? undefined : setNodeRef} style={inBlock ? undefined : style} $isDragging={isDragging}>
       <DragHandle {...attributes} {...listeners}>
         <i className="bi bi-grip-vertical"></i>
       </DragHandle>
@@ -428,6 +440,14 @@ const SortableSongCard: FC<SortableSongCardProps> = ({
         />
       </RowMenuSlot>
     </SongCard>
+  );
+  if (!inBlock) return card;
+  return (
+    <AttachedBlock ref={setNodeRef} style={style} $isDragging={isDragging}>
+      {before}
+      {card}
+      {after}
+    </AttachedBlock>
   );
 };
 
@@ -516,9 +536,11 @@ interface SortableMedleyBlockProps {
   groupIndex: number;
   count: number;
   onMove: (sortableId: string, target: MoveTarget) => void;
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
-const SortableMedleyBlock: FC<SortableMedleyBlockProps> = ({ group, number, songsById, groupIndex, count, onMove }) => {
+const SortableMedleyBlock: FC<SortableMedleyBlockProps> = ({ group, number, songsById, groupIndex, count, onMove, before, after }) => {
   const { t } = useTranslation();
   const sortableId = medleySortableId(group.id);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sortableId });
@@ -548,6 +570,7 @@ const SortableMedleyBlock: FC<SortableMedleyBlockProps> = ({ group, number, song
         />
       }
     >
+      {before}
       {group.members.map((member, offset) => {
         const song = songsById.get(member.song_id);
         return song ? (
@@ -558,6 +581,7 @@ const SortableMedleyBlock: FC<SortableMedleyBlockProps> = ({ group, number, song
           </MedleyMemberLine>
         ) : null;
       })}
+      {after}
     </MedleyFrame>
   );
 };
@@ -639,6 +663,8 @@ const SetlistDetailView: FC = () => {
     loadSheetMusicSummary();
   }, [loadSheetMusicSummary]);
   const groups = useMemo(() => groupSetlistItems(setlistItems), [setlistItems]);
+  // Reorder mode sorts blocks: a song or medley with its attached notes.
+  const blocks = useMemo(() => groupSetlistBlocks(setlistItems), [setlistItems]);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showYouTubeModal, setShowYouTubeModal] = useState(false);
   const [youtubeExporting, setYoutubeExporting] = useState(false);
@@ -815,8 +841,9 @@ const SetlistDetailView: FC = () => {
       })),
     ];
 
-    // Members the model split up follow their medley's first member.
-    setSetlistItems(regroupMedleys(updatedItems));
+    // Members the model split up follow their medley's first member; attached
+    // notes (pushed after the songs above) go back next to their song.
+    setSetlistItems(regroupAttachedNotes(regroupMedleys(updatedItems)));
     setIsOptimizeModalOpen(false);
     setOptimization(null);
   };
@@ -1130,13 +1157,29 @@ const SetlistDetailView: FC = () => {
               onDragEnd={handleDragEnd}
             >
               <SortableContext
-                items={groups.map(groupSortableId)}
+                items={blocks.map(blockSortableId)}
                 strategy={verticalListSortingStrategy}
               >
                 {(() => {
-                  // A medley is numbered once (setlist-medleys decision 6).
+                  // A medley is numbered once (setlist-medleys decision 6); attached
+                  // notes ride inside their song's block (setlist-attached-notes §3.2).
                   let songNumber = 0;
-                  return groups.map((group, groupIndex) => {
+                  return blocks.map((block, groupIndex) => {
+                    const group = block.core;
+                    const anchorTitle =
+                      group.kind === "medley"
+                        ? (group.label ?? medleyMemberTitles(group, songsById))
+                        : isSongItem(group.item)
+                          ? (getSongById(group.item.song_id)?.title ?? "")
+                          : "";
+                    const renderNotes = (notes: IndexedNote[], side: "before" | "after") =>
+                      notes.length === 0
+                        ? undefined
+                        : notes.map(({ item: note }) => (
+                            <AttachedNoteRow key={getSetlistItemKey(note)} label={note.label} side={side} anchorTitle={anchorTitle} />
+                          ));
+                    const before = renderNotes(block.before, "before");
+                    const after = renderNotes(block.after, "after");
                     if (group.kind === "medley") {
                       songNumber++;
                       return (
@@ -1146,8 +1189,10 @@ const SetlistDetailView: FC = () => {
                           number={songNumber}
                           songsById={songsById}
                           groupIndex={groupIndex}
-                          count={groups.length}
+                          count={blocks.length}
                           onMove={handleMoveGroup}
+                          before={before}
+                          after={after}
                         />
                       );
                     }
@@ -1166,12 +1211,14 @@ const SetlistDetailView: FC = () => {
                           formatDuration={formatDuration}
                           itemIndex={itemIndex}
                           menuIndex={groupIndex}
-                          count={groups.length}
+                          count={blocks.length}
                           onMove={handleMoveItem}
+                          before={before}
+                          after={after}
                         />
                       );
                     }
-                    // Special item (break, section, note)
+                    // Special item (break, section, free note)
                     const itemId = getSetlistItemKey(item);
                     return (
                       <SortableSpecialItemCard
@@ -1180,7 +1227,7 @@ const SetlistDetailView: FC = () => {
                         itemId={itemId}
                         itemIndex={itemIndex}
                         menuIndex={groupIndex}
-                        count={groups.length}
+                        count={blocks.length}
                         onMove={handleMoveItem}
                       />
                     );
@@ -1299,6 +1346,21 @@ const SetlistDetailView: FC = () => {
                   songNumber++;
                   return renderSongCard(item, String(songNumber));
                 } else {
+                  // A note attached to its song reads as part of it (setlist-attached-notes §3.2).
+                  if (isAttachedNote(item)) {
+                    const anchor = attachedNoteAnchorIndex(setlistItems, index);
+                    const anchorItem = anchor === -1 ? undefined : setlistItems[anchor];
+                    if (anchorItem && isSongItem(anchorItem)) {
+                      return (
+                        <AttachedNoteRow
+                          key={`special-${index}`}
+                          label={item.label}
+                          side={item.attached.side}
+                          anchorTitle={getSongById(anchorItem.song_id)?.title ?? ""}
+                        />
+                      );
+                    }
+                  }
                   // Special item (break, section, note)
                   const getIcon = () => {
                     if (isBreakItem(item)) return "bi-pause-circle";

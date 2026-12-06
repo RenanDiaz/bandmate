@@ -30,8 +30,8 @@ import {
   isNoteItem,
   getSetlistItemKey,
   generateSetlistItemId,
-  normalizeMedleys,
   isMedleyMember,
+  isAttachedNote,
   withoutMissingSongs,
 } from "../services/setlistsService";
 import type { Setlist, SetlistItem, SetlistSongItem, SetlistBreakItem, SetlistSectionItem, SetlistNoteItem } from "../services/setlistsService";
@@ -53,14 +53,23 @@ import { useSortableSensors } from "../hooks/useSortableSensors";
 import type { MoveTarget } from "../utils/setlistMove";
 import { SetlistRowMenu, type RowMenuAction } from "./setlist-builder/SetlistRowMenu";
 import { MedleyFrame } from "./setlist/MedleyFrame";
+import { AttachedBlock, AttachedNoteRow } from "./setlist/AttachedNotes";
 import { LiveMarkBadge } from "./setlist/LiveMarkBadge";
 import { keepAsPlanned } from "../utils/playNext";
 import {
+  addAttachedNote,
   appendMedley,
+  attachNote,
+  attachedNoteCount,
+  blockSortableId,
+  canAttachNote,
   canJoinWithNext,
-  groupSetlistItems,
-  groupSortableId,
+  detachNote,
+  groupSetlistBlocks,
   indexOfSortableId,
+  regroupAttachedNotes,
+  removeItemWithNotes,
+  type IndexedNote,
   joinWithNext,
   leaveMedley,
   medleyDuration,
@@ -104,6 +113,11 @@ interface SortableSetlistSongCardProps {
   /** A medley member: no drag handle, no group moves; `menuActions` carries its moves. */
   inMedley?: boolean;
   menuActions?: RowMenuAction[];
+  /** "Remove with N notes" when the song has attached notes. */
+  removeLabel?: string;
+  /** Attached notes (docs/specs/setlist-attached-notes.md §3.1), drawn in the song's block. */
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
 /**
@@ -133,6 +147,9 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
   onMove,
   inMedley = false,
   menuActions,
+  removeLabel,
+  before,
+  after,
 }) => {
   const { t } = useTranslation();
   // Members move with their medley block (one drag level, spec decision 11).
@@ -150,10 +167,12 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
     transition,
   };
 
-  return (
+  // With attached notes the sortable node is the block, so they move with the song.
+  const inBlock = Boolean(before || after);
+  const card = (
     <SetlistSongCard
-      ref={setNodeRef}
-      style={style}
+      ref={inBlock ? undefined : setNodeRef}
+      style={inBlock ? undefined : style}
       $isDragging={isDragging}
       onKeyDown={removeOnDelete(() => onRemove(index))}
     >
@@ -210,11 +229,20 @@ const SortableSetlistSongCard: FC<SortableSetlistSongCardProps> = ({
           itemLabel={song.title}
           onMove={(target) => onMove(index, target)}
           onRemove={() => onRemove(index)}
+          removeLabel={removeLabel}
           showMoves={!inMedley}
           actions={menuActions}
         />
       </SongActions>
     </SetlistSongCard>
+  );
+  if (!inBlock) return card;
+  return (
+    <AttachedBlock ref={setNodeRef} style={style} $isDragging={isDragging}>
+      {before}
+      {card}
+      {after}
+    </AttachedBlock>
   );
 };
 
@@ -231,6 +259,8 @@ interface SortableSpecialItemCardProps {
   onMove: (index: number, target: MoveTarget) => void;
   /** Sections only: songs + breaks up to the next section (spec §4.1). */
   subtotalSeconds?: number;
+  /** Free notes: Attach to next / previous song. */
+  menuActions?: RowMenuAction[];
 }
 
 const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
@@ -243,6 +273,7 @@ const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
   count,
   onMove,
   subtotalSeconds,
+  menuActions,
 }) => {
   const { t } = useTranslation();
   const {
@@ -312,6 +343,7 @@ const SortableSpecialItemCard: FC<SortableSpecialItemCardProps> = ({
           itemLabel={item.label}
           onMove={(target) => onMove(index, target)}
           onRemove={onRemove}
+          actions={menuActions}
         />
       </SongActions>
     </SpecialItemCard>
@@ -334,6 +366,11 @@ interface SortableMedleyCardProps {
   onMove: (target: MoveTarget) => void;
   onUngroup: () => void;
   onRemove: () => void;
+  /** Add note before / after the medley. */
+  extraActions?: RowMenuAction[];
+  /** Notes attached to the medley's edges, drawn inside the bracket. */
+  before?: ReactNode;
+  after?: ReactNode;
   children: ReactNode;
 }
 
@@ -350,6 +387,9 @@ const SortableMedleyCard: FC<SortableMedleyCardProps> = ({
   onMove,
   onUngroup,
   onRemove,
+  extraActions = [],
+  before,
+  after,
   children,
 }) => {
   const { t } = useTranslation();
@@ -419,6 +459,7 @@ const SortableMedleyCard: FC<SortableMedleyCardProps> = ({
             actions={[
               { key: "rename", icon: "bi-pencil", label: t("setlists.medley.rename"), onSelect: onStartRename },
               { key: "ungroup", icon: "bi-collection", label: t("setlists.medley.ungroup"), onSelect: onUngroup },
+              ...extraActions,
             ]}
             onRemove={onRemove}
             removeLabel={t("setlists.medley.removeMedley")}
@@ -426,7 +467,9 @@ const SortableMedleyCard: FC<SortableMedleyCardProps> = ({
         </>
       }
     >
+      {before}
       {children}
+      {after}
     </MedleyFrame>
   );
 };
@@ -467,6 +510,8 @@ const SetlistEditor: FC = () => {
   /** Medley whose name input is open (just created, or Rename). */
   const [renamingMedleyId, setRenamingMedleyId] = useState<string | null>(null);
   const [medleyToRemove, setMedleyToRemove] = useState<string | null>(null);
+  /** "Add note before / after": the song row the new note attaches to (spec setlist-attached-notes §3.1). */
+  const [noteAttachTarget, setNoteAttachTarget] = useState<{ index: number; side: "before" | "after" } | null>(null);
 
   // Modal state for adding/editing special items
   const [isSpecialItemModalOpen, setIsSpecialItemModalOpen] = useState(false);
@@ -656,14 +701,60 @@ const SetlistEditor: FC = () => {
   const handleRemoveItem = (index: number) => {
     // A medley left with one member dissolves (spec §3.1).
     const dissolves = medleyPosition(setlistItems, index)?.size === 2;
-    const filtered = setlistItems.filter((_, i) => i !== index);
-    // Reindex positions
-    const reindexed = filtered.map((item, i) => ({
-      ...item,
-      position: i,
-    }));
-    setSetlistItems(normalizeMedleys(reindexed));
+    // A song takes its attached notes with it (setlist-attached-notes decision 6).
+    setSetlistItems(removeItemWithNotes(setlistItems, index));
     if (dissolves) toast.info(t("setlists.medley.dissolved"));
+  };
+
+  /** The song at `index`, or its medley's name when it is a member (the "Add note" modal's title). */
+  const songTitleAt = (index: number): string => {
+    const item = setlistItems[index];
+    if (!item || !isSongItem(item)) return "";
+    if (isMedleyMember(item) && item.medley.label) return t("setlists.medley.named", { label: item.medley.label });
+    return availableSongs.find((song) => song.id === item.song_id)?.title ?? "";
+  };
+
+  const openAddAttachedNote = (index: number, side: "before" | "after") => {
+    openAddSpecialItemModal("note");
+    setNoteAttachTarget({ index, side });
+  };
+
+  /** "Add note before / after" entries of a song row or a medley header. */
+  const addNoteActions = (index: number): RowMenuAction[] => [
+    {
+      key: "note-before",
+      icon: "bi-box-arrow-in-up",
+      label: t("setlists.attachedNotes.addBefore"),
+      onSelect: () => openAddAttachedNote(index, "before"),
+    },
+    {
+      key: "note-after",
+      icon: "bi-box-arrow-in-down",
+      label: t("setlists.attachedNotes.addAfter"),
+      onSelect: () => openAddAttachedNote(index, "after"),
+    },
+  ];
+
+  /** Attach to next / previous song, on a free note. */
+  const freeNoteActions = (index: number): RowMenuAction[] => {
+    const actions: RowMenuAction[] = [];
+    if (canAttachNote(setlistItems, index, "before")) {
+      actions.push({
+        key: "attach-next",
+        icon: "bi-link-45deg",
+        label: t("setlists.attachedNotes.attachNext"),
+        onSelect: () => setSetlistItems((items) => attachNote(items, index, "before")),
+      });
+    }
+    if (canAttachNote(setlistItems, index, "after")) {
+      actions.push({
+        key: "attach-previous",
+        icon: "bi-link-45deg",
+        label: t("setlists.attachedNotes.attachPrevious"),
+        onSelect: () => setSetlistItems((items) => attachNote(items, index, "after")),
+      });
+    }
+    return actions;
   };
 
   // The row menu moves groups: a plain row never lands inside a medley.
@@ -710,6 +801,8 @@ const SetlistEditor: FC = () => {
         }
       );
     }
+    // A medley's notes go at its edges, offered from its header.
+    if (!member) actions.push(...addNoteActions(index));
     if (canJoinWithNext(setlistItems, index)) {
       actions.push({
         key: "join",
@@ -752,6 +845,7 @@ const SetlistEditor: FC = () => {
 
   // Special item handlers
   const openAddSpecialItemModal = (type: "break" | "section" | "note") => {
+    setNoteAttachTarget(null);
     setSpecialItemType(type);
     setSpecialItemLabel("");
     setSpecialItemDuration(type === "break" ? 15 : undefined);
@@ -768,6 +862,7 @@ const SetlistEditor: FC = () => {
     setSpecialItemLabel(item.label);
     setSpecialItemDuration(isBreakItem(item) ? item.duration : undefined);
     setEditingItemIndex(index);
+    setNoteAttachTarget(null);
     setIsSpecialItemModalOpen(true);
   };
 
@@ -785,12 +880,20 @@ const SetlistEditor: FC = () => {
           } else if (specialItemType === "section") {
             return { ...baseItem, type: "section" as const };
           } else {
-            return { ...baseItem, type: "note" as const };
+            // An attached note keeps its song when its text changes.
+            return isNoteItem(item) && item.attached
+              ? { ...baseItem, type: "note" as const, attached: item.attached }
+              : { ...baseItem, type: "note" as const };
           }
         }
         return item;
       });
       setSetlistItems(updated);
+    } else if (specialItemType === "note" && noteAttachTarget) {
+      setSetlistItems(
+        (items) => addAttachedNote(items, noteAttachTarget.index, noteAttachTarget.side, specialItemLabel).items
+      );
+      setNoteAttachTarget(null);
     } else {
       // Add new item
       let newItem: SetlistItem;
@@ -860,6 +963,10 @@ const SetlistEditor: FC = () => {
   const handleApplyOptimization = () => {
     if (!optimization) return;
 
+    // Attached notes sit out the rebuild and go back next to their song afterwards
+    // (setlist-attached-notes §3.1): the heuristic below only knows free notes.
+    const attachedNotes = setlistItems.filter(isAttachedNote);
+    const setlistItemsForRebuild = setlistItems.filter((item) => !isAttachedNote(item));
     const reorderedItems: SetlistItem[] = [];
 
     // Check if we have section-aware optimization
@@ -874,7 +981,7 @@ const SetlistEditor: FC = () => {
       const notesBeforeSong: Record<string, SetlistNoteItem[]> = {};
       let pendingNotes: SetlistNoteItem[] = [];
 
-      for (const item of setlistItems) {
+      for (const item of setlistItemsForRebuild) {
         if (isNoteItem(item)) {
           pendingNotes.push(item);
         } else if (isSongItem(item)) {
@@ -894,7 +1001,7 @@ const SetlistEditor: FC = () => {
         const originalSection = optimization.sections![idx];
         if (originalSection?.label) {
           // Find the divider item in the original setlist
-          const dividerItem = setlistItems.find(
+          const dividerItem = setlistItemsForRebuild.find(
             (item) =>
               (isSectionItem(item) || isBreakItem(item)) &&
               item.label === originalSection.label
@@ -915,7 +1022,7 @@ const SetlistEditor: FC = () => {
           }
 
           // Add the song
-          const songItem = setlistItems.find(
+          const songItem = setlistItemsForRebuild.find(
             (item) => isSongItem(item) && item.song_id === songId
           ) as SetlistSongItem | undefined;
           if (songItem) {
@@ -929,7 +1036,7 @@ const SetlistEditor: FC = () => {
       const usedNoteLabels = new Set(
         Object.values(notesBeforeSong).flat().map((n) => n.label + n.position)
       );
-      setlistItems.forEach((item) => {
+      setlistItemsForRebuild.forEach((item) => {
         if (isNoteItem(item)) {
           const itemKey = item.label + item.position;
           if (!usedNoteLabels.has(itemKey)) {
@@ -948,7 +1055,7 @@ const SetlistEditor: FC = () => {
       const notesBeforeSong: Record<string, SetlistNoteItem[]> = {};
       let pendingNotes: SetlistNoteItem[] = [];
 
-      for (const item of setlistItems) {
+      for (const item of setlistItemsForRebuild) {
         if (isNoteItem(item)) {
           pendingNotes.push(item);
         } else if (isSongItem(item)) {
@@ -972,7 +1079,7 @@ const SetlistEditor: FC = () => {
         }
 
         // Add the song
-        const songItem = setlistItems.find(
+        const songItem = setlistItemsForRebuild.find(
           (item) => isSongItem(item) && item.song_id === songId
         ) as SetlistSongItem | undefined;
         if (songItem) {
@@ -981,7 +1088,7 @@ const SetlistEditor: FC = () => {
       });
 
       // Add section/break items at the end (they shouldn't be here if there are no sections, but just in case)
-      setlistItems.forEach((item) => {
+      setlistItemsForRebuild.forEach((item) => {
         if (isSectionItem(item) || isBreakItem(item)) {
           reorderedItems.push({ ...item, position: currentIndex++ });
         }
@@ -991,15 +1098,16 @@ const SetlistEditor: FC = () => {
       const attachedNoteLabels = new Set(
         Object.values(notesBeforeSong).flat().map((n) => n.label)
       );
-      setlistItems.forEach((item) => {
+      setlistItemsForRebuild.forEach((item) => {
         if (isNoteItem(item) && !attachedNoteLabels.has(item.label)) {
           reorderedItems.push({ ...item, position: currentIndex++ });
         }
       });
     }
 
-    // Members the model split up follow their medley's first member (spec §3.6).
-    setSetlistItems(regroupMedleys(reorderedItems));
+    // Members the model split up follow their medley's first member (spec §3.6),
+    // then each attached note goes back next to its song.
+    setSetlistItems(regroupAttachedNotes(regroupMedleys([...reorderedItems, ...attachedNotes])));
     setIsOptimizeModalOpen(false);
     setOptimization(null);
   };
@@ -1034,7 +1142,8 @@ const SetlistEditor: FC = () => {
     [setlistItems, songsById, targetMinutes]
   );
   const subtotals = useMemo(() => sectionSubtotals(setlistItems, songsById), [setlistItems, songsById]);
-  const groups = useMemo(() => groupSetlistItems(setlistItems), [setlistItems]);
+  // Sortables are blocks: a song or medley with its attached notes.
+  const blocks = useMemo(() => groupSetlistBlocks(setlistItems), [setlistItems]);
 
   const formatDuration = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -1215,15 +1324,65 @@ const SetlistEditor: FC = () => {
                     </EmptyState>
                   ) : (
                     <SortableContext
-                      items={groups.map(groupSortableId)}
+                      items={blocks.map(blockSortableId)}
                       strategy={verticalListSortingStrategy}
                     >
-                      {groups.map((group, groupIndex) => {
-                        const sortableId = groupSortableId(group);
+                      {blocks.map((block, groupIndex) => {
+                        const group = block.core;
+                        const sortableId = blockSortableId(block);
                         const dropIndicator = dropBeforeKey === sortableId ? <DropIndicator /> : null;
+                        const anchorTitle =
+                          group.kind === "medley"
+                            ? (group.label ?? medleyMemberTitles(group, songsById))
+                            : isSongItem(group.item)
+                              ? songTitleAt(group.index)
+                              : "";
+                        // Attached notes: edit, Detach, Remove; no moves (they go with their song).
+                        const renderNotes = (notes: IndexedNote[], side: "before" | "after") =>
+                          notes.length === 0
+                            ? undefined
+                            : notes.map(({ item: note, index: noteIndex }) => (
+                                <AttachedNoteRow
+                                  key={getSetlistItemKey(note)}
+                                  label={note.label}
+                                  side={side}
+                                  anchorTitle={anchorTitle}
+                                  actions={
+                                    <>
+                                      <ActionButton
+                                        type="button"
+                                        onClick={() => openEditSpecialItemModal(noteIndex)}
+                                        title={t("common.edit")}
+                                        aria-label={t("common.edit")}
+                                      >
+                                        <i className="bi bi-pencil"></i>
+                                      </ActionButton>
+                                      <SetlistRowMenu
+                                        index={groupIndex}
+                                        count={blocks.length}
+                                        itemLabel={note.label}
+                                        onMove={() => undefined}
+                                        showMoves={false}
+                                        actions={[
+                                          {
+                                            key: "detach",
+                                            icon: "bi-scissors",
+                                            label: t("setlists.attachedNotes.detach"),
+                                            onSelect: () => setSetlistItems((items) => detachNote(items, noteIndex)),
+                                          },
+                                        ]}
+                                        onRemove={() => handleRemoveItem(noteIndex)}
+                                      />
+                                    </>
+                                  }
+                                />
+                              ));
+                        const before = renderNotes(block.before, "before");
+                        const after = renderNotes(block.after, "after");
                         const renderSong = (item: SetlistSongItem, index: number, inMedley: boolean) => {
                           const song = getSongById(item.song_id);
                           if (!song) return null;
+                          const noteCount = inMedley ? 0 : attachedNoteCount(setlistItems, index);
                           return (
                             <SortableSetlistSongCard
                               key={item.song_id}
@@ -1235,10 +1394,15 @@ const SetlistEditor: FC = () => {
                               onRemove={handleRemoveItem}
                               onEditSong={canEditSongs ? handleEditSong : undefined}
                               menuIndex={groupIndex}
-                              count={groups.length}
+                              count={blocks.length}
                               onMove={handleMoveItem}
                               inMedley={inMedley}
                               menuActions={songMenuActions(index)}
+                              removeLabel={
+                                noteCount > 0 ? t("setlists.attachedNotes.removeWithNotes", { count: noteCount }) : undefined
+                              }
+                              before={inMedley ? undefined : before}
+                              after={inMedley ? undefined : after}
                             />
                           );
                         };
@@ -1252,7 +1416,7 @@ const SetlistEditor: FC = () => {
                                 titles={medleyMemberTitles(group, songsById)}
                                 durationSeconds={medleyDuration(group.members, songsById)}
                                 menuIndex={groupIndex}
-                                count={groups.length}
+                                count={blocks.length}
                                 renaming={renamingMedleyId === group.id}
                                 onStartRename={() => setRenamingMedleyId(group.id)}
                                 onRename={(label) => handleRenameMedley(group.id, label)}
@@ -1260,6 +1424,9 @@ const SetlistEditor: FC = () => {
                                 onMove={(target) => setSetlistItems((items) => moveMedley(items, group.id, target))}
                                 onUngroup={() => setSetlistItems((items) => ungroupMedley(items, group.id))}
                                 onRemove={() => setMedleyToRemove(group.id)}
+                                extraActions={addNoteActions(group.firstIndex)}
+                                before={before}
+                                after={after}
                               >
                                 {group.members.map((member, offset) => renderSong(member, group.firstIndex + offset, true))}
                               </SortableMedleyCard>
@@ -1277,7 +1444,7 @@ const SetlistEditor: FC = () => {
                             </Fragment>
                           ) : null;
                         }
-                        // Special item (break, section, note)
+                        // Special item (break, section, free note)
                         return (
                           <Fragment key={sortableId}>
                             {dropIndicator}
@@ -1288,9 +1455,10 @@ const SetlistEditor: FC = () => {
                               onRemove={() => handleRemoveItem(index)}
                               index={index}
                               menuIndex={groupIndex}
-                              count={groups.length}
+                              count={blocks.length}
                               onMove={handleMoveItem}
                               subtotalSeconds={isSectionItem(item) ? subtotals.get(sortableId) : undefined}
+                              menuActions={isNoteItem(item) ? freeNoteActions(index) : undefined}
                             />
                           </Fragment>
                         );
@@ -1389,12 +1557,20 @@ const SetlistEditor: FC = () => {
       {/* Special Item Modal */}
       <Modal isOpen={isSpecialItemModalOpen} toggle={() => setIsSpecialItemModalOpen(false)}>
         <ModalHeader toggle={() => setIsSpecialItemModalOpen(false)}>
-          {editingItemIndex !== null ? t("common.edit") : t("common.add")}{" "}
-          {specialItemType === "break"
-            ? t("setlists.items.break")
-            : specialItemType === "section"
-            ? t("setlists.items.section")
-            : t("setlists.items.note")}
+          {editingItemIndex === null && specialItemType === "note" && noteAttachTarget ? (
+            t(noteAttachTarget.side === "before" ? "setlists.attachedNotes.beforeSong" : "setlists.attachedNotes.afterSong", {
+              title: songTitleAt(noteAttachTarget.index),
+            })
+          ) : (
+            <>
+              {editingItemIndex !== null ? t("common.edit") : t("common.add")}{" "}
+              {specialItemType === "break"
+                ? t("setlists.items.break")
+                : specialItemType === "section"
+                ? t("setlists.items.section")
+                : t("setlists.items.note")}
+            </>
+          )}
         </ModalHeader>
         <ModalBody>
           <FormGroup>

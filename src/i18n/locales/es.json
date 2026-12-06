@@ -823,6 +823,17 @@
       "upNextMember": "medley {{position}}/{{size}}",
       "dissolved": "El medley se desagrupó: un medley necesita dos canciones"
     },
+    "attachedNotes": {
+      "addBefore": "Agregar nota antes",
+      "addAfter": "Agregar nota después",
+      "attachNext": "Ligar a la siguiente canción",
+      "attachPrevious": "Ligar a la canción anterior",
+      "detach": "Desligar de la canción",
+      "removeWithNotes_one": "Quitar con {{count}} nota",
+      "removeWithNotes_other": "Quitar con {{count}} notas",
+      "beforeSong": "Nota antes de {{title}}",
+      "afterSong": "Nota después de {{title}}"
+    },
     "liveMark": {
       "encore": "Encore",
       "added": "Agregada en vivo",

@@ -67,10 +67,24 @@ export interface SetlistSectionItem extends SetlistItemBase {
   label: string;
 }
 
+/**
+ * A note that travels with a song (docs/specs/setlist-attached-notes.md §2):
+ * it sits right before or right after that song (or that song's medley), and
+ * moves and is removed with it. Valid only where it sits
+ * (`normalizeAttachedNotes`).
+ */
+export interface SetlistNoteAttachment {
+  /** The song the note travels with (a song appears once per setlist). */
+  song_id: string;
+  side: "before" | "after";
+}
+
 /** A note/annotation item (e.g., tuning change, instrument swap) */
 export interface SetlistNoteItem extends SetlistItemBase {
   type: "note";
   label: string;
+  /** Present when the note moves with a song. */
+  attached?: SetlistNoteAttachment;
 }
 
 /** Union type for all possible setlist items */
@@ -140,6 +154,13 @@ export function isMedleyMember(
   return item.type === "song" && typeof item.medley?.id === "string" && item.medley.id !== "";
 }
 
+/** Check if an item is a note attached to a song (whether or not it is valid where it sits) */
+export function isAttachedNote(
+  item: SetlistItem
+): item is SetlistNoteItem & { attached: SetlistNoteAttachment } {
+  return item.type === "note" && item.attached !== undefined;
+}
+
 /** Check if an item is any special (non-song) item */
 export function isSpecialItem(item: SetlistItem): item is SetlistSpecialItem {
   return item.type === "break" || item.type === "section" || item.type === "note";
@@ -162,6 +183,12 @@ export function normalizeSetlistItem(
     if (!isSongItem(typed) && !typed.id) {
       return { ...typed, id: generateSetlistItemId() };
     }
+    // A malformed attachment is dropped: the note stays, as a free note.
+    if (typed.type === "note" && typed.attached !== undefined && !isNoteAttachment(typed.attached)) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { attached, ...rest } = typed;
+      return rest;
+    }
     // A malformed live mark is dropped rather than shown as a badge.
     if (isSongItem(typed) && typed.live !== undefined && !isLiveMark(typed.live)) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -179,6 +206,16 @@ export function normalizeSetlistItem(
   };
 }
 
+function isNoteAttachment(value: unknown): value is SetlistNoteAttachment {
+  if (!value || typeof value !== "object") return false;
+  const attachment = value as Partial<SetlistNoteAttachment>;
+  return (
+    typeof attachment.song_id === "string" &&
+    attachment.song_id !== "" &&
+    (attachment.side === "before" || attachment.side === "after")
+  );
+}
+
 function isLiveMark(value: unknown): value is SetlistLiveMark {
   if (!value || typeof value !== "object") return false;
   const mark = value as Partial<SetlistLiveMark>;
@@ -192,7 +229,92 @@ function isLiveMark(value: unknown): value is SetlistLiveMark {
 export function normalizeSetlistItems(
   items: (SetlistItem | LegacySetlistSong)[]
 ): SetlistItem[] {
-  return normalizeMedleys(items.map(normalizeSetlistItem));
+  return normalizeSetlistStructure(items.map(normalizeSetlistItem));
+}
+
+/**
+ * The medley rules, then the attached-note rules (an attachment's validity
+ * depends on medleys being contiguous). Run on every read and before every
+ * write; returns `items` itself when nothing changed.
+ */
+export function normalizeSetlistStructure(items: SetlistItem[]): SetlistItem[] {
+  return normalizeAttachedNotes(normalizeMedleys(items));
+}
+
+/**
+ * Flat index of the song the attached note at `index` travels with, or -1 when
+ * the item is not an attached note or its attachment is not valid where it
+ * sits: walking towards its side, only notes attached to the same song on the
+ * same side may come before that song. Since a medley is contiguous, the song
+ * reached this way is the edge of its medley facing the note.
+ */
+export function attachedNoteAnchorIndex(items: SetlistItem[], index: number): number {
+  const item = items[index];
+  if (!item || !isAttachedNote(item)) return -1;
+  const { song_id: songId, side } = item.attached;
+  const step = side === "before" ? 1 : -1;
+  for (let j = index + step; j >= 0 && j < items.length; j += step) {
+    const current = items[j];
+    if (isAttachedNote(current) && current.attached.song_id === songId && current.attached.side === side) continue;
+    return isSongItem(current) && current.song_id === songId ? j : -1;
+  }
+  return -1;
+}
+
+/**
+ * Drop `attached` from every note that is not valid where it sits
+ * (docs/specs/setlist-attached-notes.md §1 #5). Never moves or deletes an
+ * item. Idempotent; returns `items` itself when nothing changed.
+ */
+export function normalizeAttachedNotes(items: SetlistItem[]): SetlistItem[] {
+  if (!items.some(isAttachedNote)) return items;
+  let changed = false;
+  const next = items.map((item, index) => {
+    if (!isAttachedNote(item) || attachedNoteAnchorIndex(items, index) !== -1) return item;
+    changed = true;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { attached, ...rest } = item;
+    return rest;
+  });
+  return changed ? next : items;
+}
+
+/**
+ * Remove the songs in `songIds` with the notes that travel with them
+ * (docs/specs/setlist-attached-notes.md §1 #6). A removed medley member's
+ * notes belong to the medley: they move to the remaining members' edge
+ * instead. Positions are reindexed and the structure normalized; returns
+ * `items` itself when none of the songs is there.
+ */
+export function removeSongsWithNotes(items: SetlistItem[], songIds: ReadonlySet<string>): SetlistItem[] {
+  if (!items.some((item) => isSongItem(item) && songIds.has(item.song_id))) return items;
+  const anchors = items.map((_, index) => attachedNoteAnchorIndex(items, index));
+  const kept: SetlistItem[] = [];
+  items.forEach((item, index) => {
+    if (isSongItem(item) && songIds.has(item.song_id)) return;
+    const anchor = anchors[index];
+    if (anchor === -1 || !isAttachedNote(item)) {
+      kept.push(item);
+      return;
+    }
+    const anchorItem = items[anchor] as SetlistSongItem;
+    if (!songIds.has(anchorItem.song_id)) {
+      kept.push(item);
+      return;
+    }
+    // The anchor goes: a medley's notes move to its remaining edge, a plain song's go with it.
+    if (!isMedleyMember(anchorItem)) return;
+    const medleyId = anchorItem.medley.id;
+    let start = anchor;
+    let end = anchor;
+    while (start > 0 && isMedleyMember(items[start - 1]) && (items[start - 1] as SetlistSongItem).medley?.id === medleyId) start--;
+    while (end < items.length - 1 && isMedleyMember(items[end + 1]) && (items[end + 1] as SetlistSongItem).medley?.id === medleyId) end++;
+    const survivors = (items.slice(start, end + 1) as SetlistSongItem[]).filter((member) => !songIds.has(member.song_id));
+    if (survivors.length === 0) return;
+    const edge = item.attached.side === "before" ? survivors[0] : survivors[survivors.length - 1];
+    kept.push({ ...item, attached: { song_id: edge.song_id, side: item.attached.side } });
+  });
+  return normalizeSetlistStructure(kept.map((item, position) => (item.position === position ? item : { ...item, position })));
 }
 
 function cleanMedleyLabel(label: unknown): string | undefined {
@@ -267,18 +389,17 @@ export function getSetlistItemKey(item: SetlistItem): string {
  * Drop song items whose song no longer exists (`hasSong` false): a deleted
  * song used to stay in the JSONB `songs` of every setlist that had it, where
  * the editor and detail skipped it but performance mode showed an empty item.
- * The rest keeps its order with positions 0…n-1 and the medley rules
- * (`normalizeMedleys`). Returns `items` itself when every song exists, so
+ * The notes attached to a dropped song go with it (a medley member's move to
+ * the medley's remaining edge). The rest keeps its order with positions
+ * 0…n-1 and the medley and attached-note rules. Returns `items` itself when every song exists, so
  * callers can compare by identity. Only call it with the complete set of the
  * setlist's songs: a failed or partial load would drop real songs.
  */
 export function withoutMissingSongs(items: SetlistItem[], hasSong: (songId: string) => boolean): SetlistItem[] {
   if (items.every((item) => !isSongItem(item) || hasSong(item.song_id))) return items;
-  const kept = [...items]
-    .sort((a, b) => a.position - b.position)
-    .filter((item) => !isSongItem(item) || hasSong(item.song_id))
-    .map((item, position) => ({ ...item, position }));
-  return normalizeMedleys(kept);
+  const sorted = [...items].sort((a, b) => a.position - b.position);
+  const missing = new Set(sorted.filter(isSongItem).map((item) => item.song_id).filter((songId) => !hasSong(songId)));
+  return removeSongsWithNotes(sorted, missing);
 }
 
 /**
@@ -439,7 +560,7 @@ export async function createSetlist(setlist: CreateSetlistInput): Promise<Setlis
       {
         ...setlist,
         user_id: user.id,
-        songs: normalizeMedleys(setlist.songs || []),
+        songs: normalizeSetlistStructure(setlist.songs || []),
         is_draft: setlist.is_draft || false,
       },
     ])
@@ -557,7 +678,7 @@ export async function updateSetlist(setlistId: string, updates: UpdateSetlistInp
     .from("setlists")
     .update({
       ...updates,
-      ...(updates.songs ? { songs: normalizeMedleys(updates.songs) } : {}),
+      ...(updates.songs ? { songs: normalizeSetlistStructure(updates.songs) } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", setlistId)
@@ -596,7 +717,7 @@ export async function updateSetlistItemsIfUnchanged(
 
   const { data, error } = await supabase
     .from("setlists")
-    .update({ songs: normalizeMedleys(items), updated_at: new Date().toISOString() })
+    .update({ songs: normalizeSetlistStructure(items), updated_at: new Date().toISOString() })
     .eq("id", setlist.id)
     .eq("updated_at", setlist.updated_at)
     .select();

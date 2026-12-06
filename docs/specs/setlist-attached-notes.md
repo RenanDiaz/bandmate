@@ -1,6 +1,6 @@
 # Spec: Notes attached to songs in a setlist
 
-> **Status:** draft · **Created:** 2026-12-06 · **Owner:** Renán Díaz
+> **Status:** implemented (PR 1.1), manual validation pending · **Created:** 2026-12-06 · **Revised:** 2026-12-06 (see §11) · **Owner:** Renán Díaz
 > **Origin:** "poder ligar notas con canciones en un setlist, similar a como
 > hacen los medleys, cosa que cuando la canción se reordena, las notas sigan
 > con ella, antes y/o después". Example: a song in Drop D gets a note
@@ -69,7 +69,10 @@ This is a design, not code. Signatures are the contract; no bodies here.
    still discards everything). `withoutMissingSongs` and
    `removeSongFromSetlists` (a song deleted from the library) drop the
    notes attached to the dropped song. A "Back to standard" without its
-   song is noise; a free note is never dropped.
+   song is noise; a free note is never dropped. A removed **medley
+   member's** notes are the medley's (decision 4): they move to the
+   remaining members' edge, never removed; removing the whole medley
+   removes them.
 7. **Notes inside a block keep their order** and have no drag handle (one
    drag level, like medley members). To reorder or move one out: Detach,
    then move it like any note.
@@ -352,9 +355,48 @@ Play next, nothing visible but correct moves on existing surfaces) and PR
 
 ## 10. Open questions
 
+None open. Resolved with the owner on 2026-12-06:
+
 1. **Deleting a song from the library drops its attached notes**
-   (decision 6). Alternative: keep them as free notes. Proposed: drop —
-   confirm.
+   (decision 6) — confirmed.
 2. **A song with an after-note can't Join with next** (its next item is the
-   note). Proposed: keep it that way in v1 (detach, join, re-attach) rather
-   than move the after-note to the end of the new medley automatically.
+   note): detach, join, re-attach in v1 — confirmed.
+3. **Only notes attach** (decision 1) — confirmed.
+
+## 11. Changelog
+
+- **2026-12-06 — PR 1.1 implemented.** Built as specified, with these
+  precisions:
+  - **Contract.** `groupSetlistItems` stays medley-level (print, text
+    export and the read-only views keep using it); the blocks are a new
+    `groupSetlistBlocks(items): SetlistBlock[]` (`{ core, before, after,
+    start, end }`, notes as `IndexedNote`) with `blockSortableId` and
+    `blockBounds`, instead of `before` / `after` fields on
+    `SetlistGroup`. `moveGroup`, `moveGroupTo`, `canMoveGroup`,
+    `groupIndexOf` and `indexOfSortableId` work on blocks;
+    `playNext.ts`'s `groupStart` / `groupEnd` call `blockBounds`. The
+    service gained `attachedNoteAnchorIndex`, `removeSongsWithNotes(items,
+    songIds)` (shared by `withoutMissingSongs`, `removeMedley` and
+    `withoutLiveAdditions`) and `normalizeSetlistStructure` (medleys, then
+    attachments; every read and write path and Play next use it). The
+    editor's removal is `removeItemWithNotes(items, index)` (utils), the
+    contract's `removeSongWithNotes`.
+  - **Medley members** (decision 6): removing one, or the library losing
+    it, never removes notes — they re-anchor to the remaining edge, also
+    when the medley dissolves into one song. `leaveMedley` places the song
+    after the whole block (after the medley's after-notes, which stay with
+    the medley).
+  - **Editor.** "Add note before / after" is on plain song rows and on the
+    medley header's ⋮ (members have none); it opens the existing note modal
+    titled "Note before <song>", Cancel adds nothing. Editing an attached
+    note's text keeps its attachment. Optimize order rebuilds the list
+    without the attached notes and puts them back with
+    `regroupAttachedNotes` (its old "notes before a song" heuristic keeps
+    handling free notes); the detail's Optimize order regroups them too.
+  - **Rendering.** Sortable surfaces (editor, detail reorder, performance
+    reorder) draw the notes inside the block's sortable node
+    (`AttachedBlock` + `AttachedNoteRow`, `src/components/setlist/
+    AttachedNotes.tsx`; inside the bracket for a medley in the editor and
+    detail reorder). The read-only detail, offline detail and the
+    performance sidebar draw an attached note in place, indented with the
+    link icon (it already sits next to its song), not inside a card.
