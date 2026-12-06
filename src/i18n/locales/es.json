@@ -1477,6 +1477,32 @@
       "stop": "Detener cronómetro",
       "resume": "Reanudar cronómetro",
       "reset": "Reiniciar cronómetro"
+    },
+    "playNext": {
+      "title": "Tocar después",
+      "encoreTitle": "Otra: elige una canción",
+      "advanceTitle": "Elige la siguiente",
+      "buttonShortcut": "Tocar después (N)",
+      "bpm": "{{tempo}} BPM",
+      "pdfCount_one": "{{count}} PDF",
+      "pdfCount_other": "{{count}} PDFs",
+      "goBack": "Volver a ella",
+      "searchPlaceholder": "Buscar canciones",
+      "nextInSetlist": "Siguiente en el setlist",
+      "continueHint": "Continuar",
+      "thisSetlist": "Este setlist",
+      "bandLibrary": "Canciones de la banda",
+      "libraryLoading": "Cargando las canciones de la banda…",
+      "libraryError": "No se pudieron cargar las canciones de la banda.",
+      "libraryEmpty": "Todas las canciones de la banda están en este setlist.",
+      "alreadyPlayed": "Ya tocadas ({{count}})",
+      "noMatches": "Ninguna canción coincide.",
+      "keyboardHint": "↑ ↓ para moverte · Enter o → para elegir · Esc para cerrar",
+      "notSaved": "Sin guardar",
+      "freeOrder": "Orden libre",
+      "freeOrderHint": "Siguiente pregunta qué canción sigue",
+      "youPick": "Tú eliges · siguiente en el setlist",
+      "encore": "Otra"
     }
   },
   "sectionEditor": {

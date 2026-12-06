@@ -1,6 +1,6 @@
 # Spec: Play next — encores and free order in performance mode
 
-> **Status:** Draft (proposal, not scheduled) · **Created:** 2026-12-06 · **Owner:** Renán Díaz
+> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phases 2–4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
 > **Origin:** two situations on stage, in performance mode:
 > 1. "Llegamos al final y piden otra, y vamos a tocar otra canción que no está
 >    en el setlist, pero sí en songs (o quizás en el songbook de otra de mis
@@ -45,11 +45,13 @@
    show linked to a setlist containing the song) pick up encores and requests
    with no change, and reports, print and text export see plain songs.
 
-   **Trade-off, owner to confirm (§5 Q1):** a setlist reused for another show
+   **Trade-off, accepted (§5 Q1):** a setlist reused for another show
    comes back with last night's order and extras. Phase 3 gives a cleanup
    ("Remove songs added live"), but the moves of free order are not undone:
-   the planned order is not kept. If setlists are routinely reused, the right
-   model is a per-show performance log (§6), not this.
+   the planned order is not kept. The owner's band has one setlist per show,
+   so this model fits; bands that reuse a setlist are the reason for Phase 3's
+   cleanup, and a per-show performance log (§6) stays the follow-up if that
+   turns out to be common.
 
 3. **Added songs carry a marker; moved ones don't.** An inserted item gets
    `live: { kind: "encore" | "added", added_at }` (ISO timestamp) on its
@@ -117,7 +119,9 @@
    `current_song_index` and viewers index into *their* items. After a pick
    the host's items change and the viewers' don't, so the index points at the
    wrong song. Migration: `performance_sessions` gets `current_item_key text`
-   and `items_updated_at timestamptz` (nullable). After a pick is saved the
+   and `items_updated_at text` (nullable; text so the viewer compares it
+   with its row's `updated_at` exactly as PostgREST serialised it — Realtime
+   formats `timestamptz` differently). After a pick is saved the
    host syncs index + key + the setlist's new `updated_at`. A viewer whose
    rows are older re-reads the setlist rows (new session method,
    `refreshSetlist()`), then positions by key (`indexAfterItemsChange`-style
@@ -221,30 +225,37 @@ Migration `<timestamp>_performance_sessions_item_key.sql`:
 ```sql
 ALTER TABLE public.performance_sessions
   ADD COLUMN IF NOT EXISTS current_item_key text,
-  ADD COLUMN IF NOT EXISTS items_updated_at timestamptz;
+  ADD COLUMN IF NOT EXISTS items_updated_at text;
 ```
 
-No RLS change (existing `performance_sessions` policies cover the columns;
-to be re-read in the baseline before the PR). The table is already in the
+No RLS change: the existing row policies on `performance_sessions` (baseline)
+cover the new columns. A client before the migration gets `PGRST204` for the
+unknown columns; `updateSongIndex` then writes the index alone for the rest of
+the page's life, so shipping the client first breaks nothing. The table is already in the
 `supabase_realtime` publication.
 
 ### 3.2 Pure helpers (`src/utils/playNext.ts`)
 
 - `playNextOp(items, currentIndex, pick)` → `PlayNextOp`:
-  `{ type: "move", songId, afterKey } | { type: "insert", songId, afterKey, live } | { type: "jump", index }`.
-  Decides move vs insert vs jump and the `live.kind` (decision 3). `afterKey`
-  is the current item's key, so the op can be re-applied to a re-read setlist.
-- `applyPlayNextOp(items, op)` → items. Uses `moveGroupTo` / `insertSongs`;
-  if `afterKey` is gone in the re-read setlist, falls back to "after the
-  first item whose key still exists going back", like `indexAfterItemsChange`.
-- `playNextGroups(items, currentIndex, library, otherBands, query)` → the
-  sheet's three groups, filtered and de-duplicated (AC2, AC11).
+  `{ type: "move", songId, afterKeys } | { type: "insert", songId, afterKeys, live } | { type: "jump", index }`
+  (null: nothing to do — the song is current, already next, or in the
+  current medley). Decides move vs insert vs jump and the `live.kind`
+  (decision 3). `afterKeys` are the keys of the current group and the items
+  before it, nearest first, so the op can be re-applied to a re-read setlist.
+- `applyPlayNextOp(items, op)` → items, idempotent (same array when the op
+  is already applied). Anchors after the first of `afterKeys` that still
+  exists; a move of a song deleted meanwhile becomes an unmarked insert, an
+  insert of a song already in the setlist becomes a move.
+- `playNextGroups(items, currentIndex, songsById, library, query)` → the
+  sheet's groups (`remaining`, `played`, `library`), filtered by
+  `foldSearch` (case and accents) and de-duplicated (AC2). Phase 2 adds the
+  other bands (AC11).
 
 All unit-tested (medleys, last item, already played, item removed meanwhile).
 
 ### 3.3 Service
 
-`setlistsService.updateSetlistItemsIfUnchanged(setlistId, expectedUpdatedAt, items)`:
+`setlistsService.updateSetlistItemsIfUnchanged(setlist, items)` (`setlist` = `id`, `band_id`, `updated_at`):
 same permission check as `updateSetlist` but with `getSessionUser()`, the
 update filtered by `id` **and** `updated_at`, returns the saved row or throws
 `SetlistConflictError` on zero rows (after confirming the row still exists;
@@ -254,25 +265,38 @@ gone → `PGRST116` as today). 42501 → `PermissionError`.
 
 `PerformanceSession` gains:
 
-- `applyPlayNext(op): Promise<void>` — emits the patched rows **at once**
-  (decision 6), then writes with `updateSetlistItemsIfUnchanged`; on
-  conflict re-reads (`getSetlist`), re-applies, retries once; emits the saved
-  rows (new `updated_at`) on success; rejects on failure leaving the local
-  rows applied. Snapshot source: also `patchSnapshotSetlist` after success.
-  An inserted song not in `songsById` is fetched (`getSongsByIds`) with its
-  sheet music before the first emit, so the view never renders an empty item;
-  this one read is awaited (a few hundred ms) — the write is not.
-- `refreshSetlist(): Promise<void>` — re-reads the setlist row (and any new
-  song) and emits if `updated_at` changed (sync viewers, decision 9).
+As built (PR 1.1), the queue lives outside the sessions, in
+`PlayNextController` (`src/hooks/playNextController.ts`, plain TS, one per
+target, created by `useSetlistPerformanceData`):
 
-`useSetlistPerformanceData` exposes `playNext(pick)` and a `pendingWrite`
-state (`idle | saving | failed`) with `retryPendingWrite()`.
+- `pick(op, song?)` queues the op and bumps a version: `overlay(rows)`
+  applies every pending op on top of the session's rows **at once**
+  (decision 6), adding a library song (passed by the sheet, which already
+  has it) to `songsById` and loading its sheet music in the background.
+- The queue writes one op at a time with `updateSetlistItemsIfUnchanged`;
+  an op already applied to the base setlist is skipped; on
+  `SetlistConflictError` it re-reads (`getSetlist`), re-applies, retries
+  once. A saved row goes to the session's `commitSetlist(saved)`.
+- A failed write leaves the op (and the ones after it) pending: the
+  overlay still shows them, `getStatus()` is `failed`, `retry()` writes
+  them again.
+
+`PerformanceSession` gains:
+
+- `commitSetlist(saved)` — emits the saved setlist row. Snapshot source:
+  then `patchSnapshotSetlist` and a background row refresh.
+- `refreshSetlist(): Promise<void>` — re-reads the setlist row (and any new
+  song with its sheet music) and emits if `updated_at` changed (sync
+  viewers, decision 9). No-ops on the song target.
+
+`useSetlistPerformanceData` exposes `playNext(op, song?)`, `playNextStatus`
+(`idle | saving | failed`), `retryPlayNext()` and `refreshSetlist()`.
 
 `usePerformItems` already keeps the current item by identity on replacement;
 the view keeps `isReorderMode` false while the sheet is open, so the
 replacement is taken.
 
-The copy from another band (Phase 2) runs before `applyPlayNext`:
+The copy from another band (Phase 2) runs before the pick (`playNext`):
 `findDuplicateSong` → `createSongs([songCopyInput(song, bandId)])` → the op
 with the new song id; then, fire and forget, `copySheetMusicToSong(source,
 { songId, bandId })` followed by `session.refresh()` (sheet music re-read).
@@ -283,9 +307,12 @@ with the new song id; then, fire and forget, `copySheetMusicToSong(source,
 phone, a right-side panel ≥ 768 px; fixed, z-index like `PickerSheet` (1045),
 safe-area insets, dark. Search field at the top (autofocus only with a
 pointer: on a tablet the keyboard would cover the list), then the groups.
-"Next in setlist" pinned first when opened from free order. Keyboard: `↑`/`↓`,
-`Enter` picks, `Escape` closes (its key events never reach performance
-mode's window shortcuts, like `SetlistRowMenu`). Presentational body
+"Next in setlist" pinned first when opened from free order. Keyboard (window, capture phase,
+so performance mode's shortcuts never see these keys): `↑`/`↓` move,
+`Enter`, `→` or Page Down pick the highlighted row, `Escape`, `←` or Page Up
+close; `←`/`→` stay in the search field while it has text. A page turner in
+arrow or page mode therefore confirms "Next in setlist" with a second press.
+The pinned song is not listed again under "This setlist". Presentational body
 (`PlayNextSheetBody`) separate for `renderToStaticMarkup` tests.
 
 Performance view changes: Play next button (top bar, `bi-plus-circle`),
@@ -321,7 +348,8 @@ airplane mode just before a pick, see "Not saved — Retry", reconnect, Retry.
 
 - **PR 1.1 — Data and write path.** `live` on `SetlistSongItem` +
   normalization, `playNext.ts`, `updateSetlistItemsIfUnchanged`,
-  `applyPlayNext` / `refreshSetlist` on the network and snapshot sessions,
+  `PlayNextController`, `commitSetlist` / `refreshSetlist` on the network
+  and snapshot sessions,
   the hook API. Tests: helpers, conflict + re-apply, optimistic emit then
   saved emit, failed write keeps rows. No UI.
 - **PR 1.2 — Sheet, Encore, free order, sync.** `PlayNextSheet`, view
@@ -364,7 +392,10 @@ songs, reload mid-show, reconnect and save.
 
 ## 5. Open questions
 
-1. **Are setlists reused across shows?** If yes, decision 2 rewrites the
+1. **Are setlists reused across shows?** *Answered (2026-12-06): the
+   owner's band has one setlist per show; other bands may reuse one.* Shipped
+   as specified; Phase 3's cleanup covers the reusing bands. Original
+   question: if yes, decision 2 rewrites the
    plan every night; Phase 3's cleanup only removes additions. Alternatives:
    (a) duplicate the setlist automatically the first time Play next writes
    in a session whose setlist is linked to a past or other show; (b) a

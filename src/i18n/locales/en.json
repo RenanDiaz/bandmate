@@ -1476,6 +1476,32 @@
       "stop": "Stop show clock",
       "resume": "Resume show clock",
       "reset": "Reset show clock"
+    },
+    "playNext": {
+      "title": "Play next",
+      "encoreTitle": "Encore: pick a song",
+      "advanceTitle": "Pick the next song",
+      "buttonShortcut": "Play next (N)",
+      "bpm": "{{tempo}} BPM",
+      "pdfCount_one": "{{count}} PDF",
+      "pdfCount_other": "{{count}} PDFs",
+      "goBack": "Go back to it",
+      "searchPlaceholder": "Search songs",
+      "nextInSetlist": "Next in setlist",
+      "continueHint": "Continue",
+      "thisSetlist": "This setlist",
+      "bandLibrary": "Band library",
+      "libraryLoading": "Loading the band's songs…",
+      "libraryError": "Couldn't load the band's songs.",
+      "libraryEmpty": "Every song of the band is in this setlist.",
+      "alreadyPlayed": "Already played ({{count}})",
+      "noMatches": "No songs match.",
+      "keyboardHint": "↑ ↓ to move · Enter or → to pick · Esc to close",
+      "notSaved": "Not saved",
+      "freeOrder": "Free order",
+      "freeOrderHint": "Next asks which song comes next",
+      "youPick": "You pick · next in setlist",
+      "encore": "Encore"
     }
   },
   "sectionEditor": {

@@ -23,6 +23,14 @@ describe("perform position (A2, §9.4)", () => {
     expect(readPerformPosition("u1", "s2", now.getTime())).toBeNull();
   });
 
+  it("keeps the free order switch only when it is on (perform-play-next §1 #4)", () => {
+    const now = new Date("2026-12-06T20:00:00Z");
+    writePerformPosition("u1", "s1", { ...position, freeOrder: true }, now);
+    expect(readPerformPosition("u1", "s1", now.getTime())?.freeOrder).toBe(true);
+    writePerformPosition("u1", "s1", { ...position, freeOrder: false }, now);
+    expect(readPerformPosition("u1", "s1", now.getTime())).not.toHaveProperty("freeOrder");
+  });
+
   it("a position older than 12 h is discarded and removed (B7: next week's show starts at the top)", () => {
     const saved = new Date("2026-09-25T08:00:00Z");
     writePerformPosition("u1", "s1", position, saved);

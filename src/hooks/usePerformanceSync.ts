@@ -13,15 +13,20 @@ import {
   takeOverSession as takeOverSessionService,
   getHostDisplayName,
 } from "../services/performanceSessionService";
-import type { PerformanceSession } from "../services/performanceSessionService";
+import type { PerformanceSession, SyncItemPosition } from "../services/performanceSessionService";
 import { getUserBandRole } from "../services/bandMembersService";
 
 export type SyncRole = "host" | "viewer" | null;
 
+function positionOf(session: PerformanceSession): SyncItemPosition {
+  return { itemKey: session.current_item_key ?? null, itemsUpdatedAt: session.items_updated_at ?? null };
+}
+
 export interface UsePerformanceSyncOptions {
   setlistId: string;
   bandId: number;
-  onSongIndexChange?: (index: number) => void;
+  /** `position`: the host's item key and setlist version (Play next), when its client sends them. */
+  onSongIndexChange?: (index: number, position: SyncItemPosition) => void;
   onPlaybackChange?: (timeMs: number, isPlaying: boolean) => void;
   /**
    * false (offline, spec §8.3/C9): no mount queries, no Realtime subscription,
@@ -46,7 +51,7 @@ export interface UsePerformanceSyncReturn {
   startHosting: () => Promise<void>;
   joinExistingSession: () => Promise<boolean>;
   leaveSession: () => Promise<void>;
-  syncSongIndex: (index: number) => Promise<void>;
+  syncSongIndex: (index: number, position?: SyncItemPosition) => Promise<void>;
   syncPlaybackState: (timeMs: number, isPlaying: boolean) => Promise<void>;
 
   // Orphaned session management (for band owners)
@@ -132,7 +137,7 @@ export function usePerformanceSync({
 
       // Notify about song index change (for viewers)
       if (onSongIndexChangeRef.current) {
-        onSongIndexChangeRef.current(updatedSession.current_song_index);
+        onSongIndexChangeRef.current(updatedSession.current_song_index, positionOf(updatedSession));
       }
 
       // Notify about playback state change (for viewers)
@@ -205,7 +210,7 @@ export function usePerformanceSync({
 
       // Immediately sync to current position
       if (onSongIndexChangeRef.current) {
-        onSongIndexChangeRef.current(activeSession.current_song_index);
+        onSongIndexChangeRef.current(activeSession.current_song_index, positionOf(activeSession));
       }
 
       return true;
@@ -244,11 +249,11 @@ export function usePerformanceSync({
 
   // Sync song index (host only)
   const syncSongIndex = useCallback(
-    async (index: number) => {
+    async (index: number, position?: SyncItemPosition) => {
       if (!session || role !== "host") return;
 
       try {
-        await updateSongIndex(session.id, index);
+        await updateSongIndex(session.id, index, position);
       } catch (err) {
         console.error("Error syncing song index:", err);
       }
