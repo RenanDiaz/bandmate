@@ -221,6 +221,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/setlist-actions-layout.md](docs/specs/setlist-actions-layout.md) — spec: setlist actions layout (detail header, reorder toolbar, list cards)
 - [docs/specs/setlist-builder.md](docs/specs/setlist-builder.md) — spec (implemented and validated): setlist builder (song picker with play history and filters, touch reordering, target duration, templates, candidates)
 - [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) — spec (implemented, manual validation pending): medleys (consecutive songs grouped into one entry)
+- [docs/specs/setlist-attached-notes.md](docs/specs/setlist-attached-notes.md) — spec (draft): notes attached to a song in a setlist
 - [docs/specs/show-clock.md](docs/specs/show-clock.md) — spec (implemented): show clock in performance mode
 - [docs/specs/member-sign-in-help.md](docs/specs/member-sign-in-help.md) — spec (implemented): email a member how to sign in
 - [docs/specs/member-names.md](docs/specs/member-names.md) — spec (implemented, validation pending): member names and per-band nicknames
