@@ -8,11 +8,18 @@ import { theme } from "../../theme";
 import { useOfflineSnapshot, useOfflineSnapshotMeta } from "../../hooks/useOfflineDownload";
 import type { OfflineSnapshot, OfflineSnapshotMeta } from "../../services/offlineSetlistService";
 import type { SetlistItem } from "../../services/setlistsService";
-import { getSetlistItemKey, isBreakItem, isSongItem } from "../../services/setlistsService";
+import {
+  attachedNoteAnchorIndex,
+  getSetlistItemKey,
+  isAttachedNote,
+  isBreakItem,
+  isSongItem,
+} from "../../services/setlistsService";
 import type { Song } from "../../services/songsService";
 import { groupSetlistItems, medleyDuration, medleyMemberTitles } from "../../utils/setlistGroups";
 import { LiveMarkBadge } from "../setlist/LiveMarkBadge";
 import { MedleyFrame } from "../setlist/MedleyFrame";
+import { AttachedNoteRow } from "../setlist/AttachedNotes";
 import { BandAvatar } from "../BandAvatar";
 import { OfflineBadge, RemoveOfflineCopy } from "./OfflineDownloadAction";
 import { OfflineNotAvailable } from "./OfflineMessage";
@@ -130,6 +137,20 @@ const SnapshotDetail: FC<{ snapshot: OfflineSnapshot; meta: OfflineSnapshotMeta 
                 ))}
               </MedleyFrame>
             );
+          }
+          // A note attached to its song reads as part of it (setlist-attached-notes §3.2).
+          if (isAttachedNote(group.item)) {
+            const anchor = items[attachedNoteAnchorIndex(items, group.index)];
+            if (anchor && isSongItem(anchor)) {
+              return (
+                <AttachedNoteRow
+                  key={getSetlistItemKey(group.item)}
+                  label={group.item.label}
+                  side={group.item.attached.side}
+                  anchorTitle={snapshot.songsById[anchor.song_id]?.title ?? ""}
+                />
+              );
+            }
           }
           if (isSongItem(group.item)) songNumber += 1;
           return (

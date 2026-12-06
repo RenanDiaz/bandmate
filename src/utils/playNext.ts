@@ -1,12 +1,15 @@
-import { getSetlistItemKey, isMedleyMember, isSongItem, normalizeMedleys } from "../services/setlistsService";
+import { getSetlistItemKey, isSongItem, normalizeSetlistStructure, removeSongsWithNotes } from "../services/setlistsService";
+import { blockBounds } from "./setlistGroups";
 import type { SetlistItem, SetlistLiveMark, SetlistSongItem } from "../services/setlistsService";
 
 /**
  * Play next in performance mode (docs/specs/perform-play-next.md §3.2): put a
  * song right after the current item. Pure.
  *
- * The anchor is the end of the current item's group, so a pick made during a
- * medley lands after the whole medley, never inside it. An operation names
+ * The anchor is the end of the current item's block (its medley and attached
+ * notes, docs/specs/setlist-attached-notes.md §3.3), so a pick made during a
+ * medley lands after the whole medley, and one made on a song with a "back to
+ * standard" note after it lands after that note. An operation names
  * its anchor by item keys (not by index) so it can be re-applied to a setlist
  * re-read after a write conflict.
  */
@@ -19,30 +22,14 @@ export type PlayNextWriteOp =
 /** `jump`: the song was already played; go back to it, nothing written. */
 export type PlayNextOp = PlayNextWriteOp | { type: "jump"; index: number };
 
-/** Index of the last item of the group (medley or single item) holding `index`. */
+/** Index of the last item of the block (medley, attached notes) holding `index`. */
 export function groupEnd(items: SetlistItem[], index: number): number {
-  const item = items[index];
-  if (!item || !isMedleyMember(item)) return index;
-  let end = index;
-  while (end + 1 < items.length) {
-    const next = items[end + 1];
-    if (!isMedleyMember(next) || next.medley.id !== item.medley.id) break;
-    end += 1;
-  }
-  return end;
+  return items[index] ? blockBounds(items, index).end : index;
 }
 
-/** Index of the first item of the group holding `index`. */
+/** Index of the first item of the block holding `index`. */
 export function groupStart(items: SetlistItem[], index: number): number {
-  const item = items[index];
-  if (!item || !isMedleyMember(item)) return index;
-  let start = index;
-  while (start > 0) {
-    const previous = items[start - 1];
-    if (!isMedleyMember(previous) || previous.medley.id !== item.medley.id) break;
-    start -= 1;
-  }
-  return start;
+  return items[index] ? blockBounds(items, index).start : index;
 }
 
 function songIndex(items: SetlistItem[], songId: string): number {
@@ -83,7 +70,7 @@ export function playNextOp(items: SetlistItem[], currentIndex: number, songId: s
 }
 
 function reindex(items: SetlistItem[]): SetlistItem[] {
-  return normalizeMedleys(items.map((item, position) => (item.position === position ? item : { ...item, position })));
+  return normalizeSetlistStructure(items.map((item, position) => (item.position === position ? item : { ...item, position })));
 }
 
 /**
@@ -276,16 +263,15 @@ export function liveAdditions(items: readonly SetlistItem[]): SetlistSongItem[] 
 }
 
 /**
- * `items` without the songs added on stage, renumbered, medleys normalized
- * (AC15). Moves made in free order are not undone: the planned order is not
- * kept anywhere. Same array when nothing was added.
+ * `items` without the songs added on stage (and any note attached to them since),
+ * renumbered, structure normalized (AC15). Moves made in free order are not
+ * undone: the planned order is not kept anywhere. Same array when nothing was
+ * added.
  */
 export function withoutLiveAdditions(items: SetlistItem[]): SetlistItem[] {
-  if (liveAdditions(items).length === 0) return items;
-  const kept = items
-    .filter((item) => !(isSongItem(item) && item.live))
-    .map((item, position) => (item.position === position ? item : { ...item, position }));
-  return normalizeMedleys(kept);
+  const added = liveAdditions(items);
+  if (added.length === 0) return items;
+  return removeSongsWithNotes(items, new Set(added.map((item) => item.song_id)));
 }
 
 /** `items` with one song's live mark cleared ("Keep as planned", AC15). Same array when it has none. */

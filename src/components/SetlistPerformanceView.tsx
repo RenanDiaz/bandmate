@@ -22,6 +22,8 @@ import {
   isBreakItem,
   isSectionItem,
   getSetlistItemKey,
+  isAttachedNote,
+  attachedNoteAnchorIndex,
 } from "../services/setlistsService";
 import type { SetlistItem, SetlistSpecialItem } from "../services/setlistsService";
 import type { Song, SongMatchRow } from "../services/songsService";
@@ -57,15 +59,17 @@ import { usePerformItems } from "../hooks/usePerformItems";
 import { useSortableSensors } from "../hooks/useSortableSensors";
 import type { MoveTarget } from "../utils/setlistMove";
 import {
-  groupSetlistItems,
-  groupSortableId,
+  blockSortableId,
+  groupSetlistBlocks,
   medleyMemberTitles,
   medleyPosition,
   medleySortableId,
   moveGroup,
   moveGroupTo,
+  type IndexedNote,
   type SetlistMedleyGroup,
 } from "../utils/setlistGroups";
+import { AttachedBlock, AttachedNoteRow } from "./setlist/AttachedNotes";
 import { SetlistRowMenu } from "./setlist-builder/SetlistRowMenu";
 import { PlayNextSheet } from "./performance/PlayNextSheet";
 import type { PlayNextContinueItem } from "./performance/playNextRows";
@@ -127,6 +131,9 @@ interface SortableSongListItemProps {
   onClick: () => void;
   count: number;
   onMove: (index: number, target: MoveTarget) => void;
+  /** Attached notes, moved with the song. */
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
 const SortableSongListItem: FC<SortableSongListItemProps> = ({
@@ -137,6 +144,8 @@ const SortableSongListItem: FC<SortableSongListItemProps> = ({
   onClick,
   count,
   onMove,
+  before,
+  after,
 }) => {
   const {
     attributes,
@@ -152,12 +161,13 @@ const SortableSongListItem: FC<SortableSongListItemProps> = ({
     transition,
   };
 
-  return (
+  const inBlock = Boolean(before || after);
+  const row = (
     // A div, not the list's button: it holds the row menu's button.
     <SongListItem
       as="div"
-      ref={setNodeRef}
-      style={style}
+      ref={inBlock ? undefined : setNodeRef}
+      style={inBlock ? undefined : style}
       $active={isActive}
       $isDragging={isDragging}
       onClick={onClick}
@@ -177,6 +187,14 @@ const SortableSongListItem: FC<SortableSongListItemProps> = ({
       )}
       <SetlistRowMenu index={menuIndex} count={count} itemLabel={song.title} onMove={(target) => onMove(index, target)} />
     </SongListItem>
+  );
+  if (!inBlock) return row;
+  return (
+    <AttachedBlock ref={setNodeRef} style={style} $isDragging={isDragging}>
+      {before}
+      {row}
+      {after}
+    </AttachedBlock>
   );
 };
 
@@ -246,17 +264,21 @@ interface SortableMedleyListItemProps {
   index: number;
   count: number;
   onMove: (sortableId: string, target: MoveTarget) => void;
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
-const SortableMedleyListItem: FC<SortableMedleyListItemProps> = ({ group, name, index, count, onMove }) => {
+const SortableMedleyListItem: FC<SortableMedleyListItemProps> = ({ group, name, index, count, onMove, before, after }) => {
   const { t } = useTranslation();
   const sortableId = medleySortableId(group.id);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sortableId });
-  return (
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  const inBlock = Boolean(before || after);
+  const row = (
     <SongListItem
       as="div"
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      ref={inBlock ? undefined : setNodeRef}
+      style={inBlock ? undefined : style}
       $active={false}
       $isDragging={isDragging}
       data-testid="perform-medley-row"
@@ -279,6 +301,14 @@ const SortableMedleyListItem: FC<SortableMedleyListItemProps> = ({ group, name, 
         onMove={(target) => onMove(sortableId, target)}
       />
     </SongListItem>
+  );
+  if (!inBlock) return row;
+  return (
+    <AttachedBlock ref={setNodeRef} style={style} $isDragging={isDragging}>
+      {before}
+      {row}
+      {after}
+    </AttachedBlock>
   );
 };
 
@@ -574,7 +604,8 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     setSetlistItems((items) => moveGroupTo(items, sortableId, target));
   };
 
-  const groups = useMemo(() => groupSetlistItems(setlistItems), [setlistItems]);
+  // Reorder mode sorts blocks: a song or medley with its attached notes.
+  const blocks = useMemo(() => groupSetlistBlocks(setlistItems), [setlistItems]);
   const songsByIdMap = useMemo(() => new Map(Object.entries(perf.songsById)), [perf.songsById]);
   const currentMedley = isSong ? undefined : medleyPosition(setlistItems, currentIndex);
 
@@ -1587,10 +1618,26 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                   onDragEnd={handleDragEnd}
                 >
                   <SortableContext
-                    items={groups.map(groupSortableId)}
+                    items={blocks.map(blockSortableId)}
                     strategy={verticalListSortingStrategy}
                   >
-                    {groups.map((group, groupIndex) => {
+                    {blocks.map((block, groupIndex) => {
+                      const group = block.core;
+                      const anchorTitle =
+                        group.kind === "medley"
+                          ? (group.label ?? medleyMemberTitles(group, songsByIdMap))
+                          : isSongItem(group.item)
+                            ? (getSongById(group.item.song_id)?.title ?? "")
+                            : "";
+                      // Attached notes ride inside their song's block (setlist-attached-notes §3.3).
+                      const renderNotes = (notes: IndexedNote[], side: "before" | "after") =>
+                        notes.length === 0
+                          ? undefined
+                          : notes.map(({ item: note }) => (
+                              <AttachedNoteRow key={getSetlistItemKey(note)} label={note.label} side={side} anchorTitle={anchorTitle} dense />
+                            ));
+                      const before = renderNotes(block.before, "before");
+                      const after = renderNotes(block.after, "after");
                       if (group.kind === "medley") {
                         return (
                           <SortableMedleyListItem
@@ -1598,8 +1645,10 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                             group={group}
                             name={group.label ?? medleyMemberTitles(group, songsByIdMap)}
                             index={groupIndex}
-                            count={groups.length}
+                            count={blocks.length}
                             onMove={handleMoveGroup}
+                            before={before}
+                            after={after}
                           />
                         );
                       }
@@ -1615,8 +1664,10 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                             menuIndex={groupIndex}
                             isActive={false}
                             onClick={() => {}}
-                            count={groups.length}
+                            count={blocks.length}
                             onMove={handleMoveItem}
+                            before={before}
+                            after={after}
                           />
                         );
                       }
@@ -1628,7 +1679,7 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                           itemId={itemId}
                           index={index}
                           menuIndex={groupIndex}
-                          count={groups.length}
+                          count={blocks.length}
                           onMove={handleMoveItem}
                         />
                       );
@@ -1671,17 +1722,21 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                       </SongListItem>
                     );
                   } else {
-                    // Special item (break, section, note)
+                    // Special item (break, section, note); a note attached to a song is
+                    // indented next to it with a link icon (setlist-attached-notes §3.3).
+                    const attached = isAttachedNote(item) && attachedNoteAnchorIndex(setlistItems, index) !== -1;
                     const getIcon = () => {
                       if (isBreakItem(item)) return "bi-pause-circle";
                       if (isSectionItem(item)) return "bi-bookmark";
-                      return "bi-sticky";
+                      return attached ? "bi-link-45deg" : "bi-sticky";
                     };
                     return (
                       <SpecialListItem
                         key={`special-${index}-${item.type}`}
                         $active={index === currentIndex}
+                        $attached={attached}
                         data-active={index === currentIndex}
+                        data-attached={attached || undefined}
                         $type={item.type}
                         onClick={() => handleGoToSong(index)}
                       >
@@ -3419,8 +3474,10 @@ const MobileToggleLabel = styled.span`
 `;
 
 // Special item styled components for sidebar
-const SpecialListItem = styled.button<{ $active: boolean; $type: string; $isDragging?: boolean }>`
-  width: 100%;
+const SpecialListItem = styled.button<{ $active: boolean; $type: string; $isDragging?: boolean; $attached?: boolean }>`
+  width: ${(props) => (props.$attached ? `calc(100% - ${theme.space[4]})` : "100%")};
+  margin-left: ${(props) => (props.$attached ? theme.space[4] : "0")};
+  border-style: ${(props) => (props.$attached ? "dashed" : "solid")};
   background: ${(props) =>
     props.$isDragging
       ? 'var(--color-bg-elevated)'

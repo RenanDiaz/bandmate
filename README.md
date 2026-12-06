@@ -39,6 +39,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 - Target duration with progress (music + breaks, per-section subtotals), structure templates ("Two sets + break") and duplicating a setlist
 - Candidates: star songs in the editor's library to keep a per-device shortlist for a setlist
 - Medleys: group consecutive songs into one named (or unnamed) entry — "Join with next song" in a row's menu or "Add as medley" from the library; the medley is numbered once in the setlist, its print and text export, moves as one block, and performance mode shows "Medley · 2/3" while counting, navigation and sync still go song by song
+- Notes attached to a song: "Add note before / after" in a song's menu (or "Attach to next / previous song" on an existing note) ties a note such as "Drop D" / "Back to standard" to that song, so it moves with it in the editor, the reorder modes and Play next, and is removed with it
 - Export as text (stage, technical, chat) with copy and share
 - Perform a setlist offline: "Make available offline" (from the setlist, its show or performance mode) saves its songs and sheet music PDFs on the device, with progress, partial-download retry and resume after interruptions; performance mode then works end to end with no connection
 - Offline copies stay current: with a connection the app checks saved setlists in the background (no PDFs downloaded), applies order, lyrics and PDF-detail changes on its own, marks a copy "Outdated" when new sheet music is waiting ("Update offline copy" downloads only the new PDFs) and "Deleted on server" when the setlist is gone (it still performs until removed)
@@ -221,6 +222,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/specs/setlist-actions-layout.md](docs/specs/setlist-actions-layout.md) — spec: setlist actions layout (detail header, reorder toolbar, list cards)
 - [docs/specs/setlist-builder.md](docs/specs/setlist-builder.md) — spec (implemented and validated): setlist builder (song picker with play history and filters, touch reordering, target duration, templates, candidates)
 - [docs/specs/setlist-medleys.md](docs/specs/setlist-medleys.md) — spec (implemented, manual validation pending): medleys (consecutive songs grouped into one entry)
+- [docs/specs/setlist-attached-notes.md](docs/specs/setlist-attached-notes.md) — spec (implemented, manual validation pending): notes attached to a song in a setlist
 - [docs/specs/show-clock.md](docs/specs/show-clock.md) — spec (implemented): show clock in performance mode
 - [docs/specs/member-sign-in-help.md](docs/specs/member-sign-in-help.md) — spec (implemented): email a member how to sign in
 - [docs/specs/member-names.md](docs/specs/member-names.md) — spec (implemented, validation pending): member names and per-band nicknames
