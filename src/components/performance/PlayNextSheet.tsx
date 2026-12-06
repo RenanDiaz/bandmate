@@ -77,7 +77,9 @@ export function PlayNextSheet(props: PlayNextSheetProps) {
   const groups = useMemo(() => {
     const all = playNextGroups(props.items, props.currentIndex, props.songsById, props.library, query);
     // The pinned "next in setlist" song is not listed twice.
-    return pinnedSongId ? { ...all, remaining: all.remaining.filter((c) => c.song.id !== pinnedSongId) } : all;
+    return pinnedSongId ? { ...all, remaining: all.remaining.filter(
+            (c) => c.song.id !== pinnedSongId && !c.medley?.songs.some((song) => song.id === pinnedSongId)
+          ) } : all;
   }, [props.items, props.currentIndex, props.songsById, props.library, query, pinnedSongId]);
   const otherSongs = props.otherBands?.songs ?? NO_OTHER_SONGS;
   const otherBandList = props.otherBands?.bands ?? NO_BANDS;

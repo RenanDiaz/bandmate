@@ -146,7 +146,10 @@
   accent-insensitive): **This setlist** (items after the current one, in
   order; already played ones collapsed under "Already played") and **Band
   library** (the band's songs not in the setlist). Each row shows title,
-  artist, key, tempo and a PDF badge. Touch targets ≥ 44 px; works on a phone
+  artist, key, tempo and a PDF badge. A medley is **one row** (its name over
+  the member titles, or the titles over "Medley · N songs", the members' PDFs
+  summed), never one per member: picking it moves or jumps to the whole
+  medley. Touch targets ≥ 44 px; works on a phone
   and an iPad in both orientations.
 - **AC3.** Picking a setlist song moves it right after the current item
   (a medley moves as one block). Picking a library song inserts it right
@@ -248,7 +251,9 @@ the page's life, so shipping the client first breaks nothing. The table is alrea
   insert of a song already in the setlist becomes a move.
 - `playNextGroups(items, currentIndex, songsById, library, query)` → the
   sheet's groups (`remaining`, `played`, `library`), filtered by
-  `foldSearch` (case and accents) and de-duplicated (AC2).
+  `foldSearch` (case and accents) and de-duplicated (AC2). A medley is one
+  candidate at its first item (`medley: { id, label, songs }`, `song` = the
+  first member that loaded); it matches by its label or any member.
 - `otherBandGroups(songs, bands, query)` → the other bands' songs by band,
   same filter (Phase 2, AC11).
 
@@ -327,7 +332,8 @@ so performance mode's shortcuts never see these keys): `↑`/`↓` move,
 `Enter`, `→` or Page Down pick the highlighted row, `Escape`, `←` or Page Up
 close; `←`/`→` stay in the search field while it has text. A page turner in
 arrow or page mode therefore confirms "Next in setlist" with a second press.
-The pinned song is not listed again under "This setlist". Presentational body
+The pinned song is not listed again under "This setlist" (nor the medley
+it starts). Presentational body
 (`PlayNextSheetBody`) separate for `renderToStaticMarkup` tests.
 
 Performance view changes: Play next button (top bar, `bi-plus-circle`),

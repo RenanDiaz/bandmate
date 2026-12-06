@@ -143,9 +143,19 @@ export interface PlayNextSong {
 }
 
 export interface PlayNextCandidate<S extends PlayNextSong = PlayNextSong> {
+  /** The song picked; for a medley, its first member (picking it moves or jumps to the whole medley). */
   song: S;
-  /** Index in the performance's items; undefined for a library song. */
+  /** Index in the performance's items (a medley's first item); undefined for a library song. */
   index?: number;
+  /** Set when the row is a whole medley: one row, never one per member. */
+  medley?: PlayNextMedley<S>;
+}
+
+export interface PlayNextMedley<S extends PlayNextSong = PlayNextSong> {
+  id: string;
+  label?: string;
+  /** The members in setlist order (songs that failed to load are skipped). */
+  songs: S[];
 }
 
 export interface PlayNextGroups<S extends PlayNextSong = PlayNextSong> {
@@ -165,7 +175,9 @@ function matches(song: PlayNextSong, query: string): boolean {
 /**
  * The sheet's groups (spec AC2): the setlist's songs split around the current
  * group (the current song and the rest of its medley are in neither), and the
- * library minus the setlist. Filtered by `query` on title or artist.
+ * library minus the setlist. A medley is one candidate (`medley` set), like
+ * the setlist detail shows it. Filtered by `query` on title or artist (a
+ * medley also by its label or any member).
  */
 export function playNextGroups<S extends PlayNextSong>(
   items: SetlistItem[],
@@ -181,14 +193,32 @@ export function playNextGroups<S extends PlayNextSong>(
   const start = items.length === 0 ? 0 : groupStart(items, currentIndex);
   const end = items.length === 0 ? -1 : groupEnd(items, currentIndex);
 
-  items.forEach((item, index) => {
-    if (!isSongItem(item)) return;
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (!isSongItem(item)) continue;
+    const target = index > end ? remaining : played;
+    if (isMedleyMember(item)) {
+      // One row per medley: a member picked moves (or jumps to) the whole block anyway.
+      const first = index;
+      const last = groupEnd(items, index);
+      const members = items.slice(index, last + 1).filter(isSongItem);
+      members.forEach((member) => inSetlist.add(member.song_id));
+      const songs = members.map((member) => songsById[member.song_id]).filter((song): song is S => Boolean(song));
+      const isCurrent = index >= start && index <= end;
+      index = last;
+      if (isCurrent || songs.length === 0) continue;
+      const label = item.medley.label?.trim() || undefined;
+      const labelMatches = !!folded && !!label && foldSearch(label).includes(folded);
+      if (!labelMatches && !songs.some((song) => matches(song, folded))) continue;
+      target.push({ song: songs[0], index: first, medley: { id: item.medley.id, label, songs } });
+      continue;
+    }
     inSetlist.add(item.song_id);
-    if (index >= start && index <= end) return;
+    if (index >= start && index <= end) continue;
     const song = songsById[item.song_id];
-    if (!song || !matches(song, folded)) return;
-    (index > end ? remaining : played).push({ song, index });
-  });
+    if (!song || !matches(song, folded)) continue;
+    target.push({ song, index });
+  }
 
   const libraryCandidates = library
     .filter((song) => !inSetlist.has(song.id) && matches(song, folded))

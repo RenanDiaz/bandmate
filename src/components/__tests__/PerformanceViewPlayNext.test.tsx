@@ -173,6 +173,38 @@ describe("PerformanceView Play next (perform-play-next Phase 1)", () => {
     expect(perf.playNext).not.toHaveBeenCalled();
   });
 
+  it("a medley is one row: picking it moves the whole medley, and it isn't listed when pinned next", () => {
+    const d = { ...song("d", "Song d"), lyrics: "la" };
+    const items: SetlistItem[] = [
+      { type: "song", song_id: "a", position: 0 },
+      { type: "song", song_id: "b", position: 1 },
+      { type: "song", song_id: "c", position: 2, medley: { id: "m" } },
+      { type: "song", song_id: "d", position: 3, medley: { id: "m" } },
+    ];
+    const perf = data({ items, songsById: { a, b, c, d } });
+    vi.mocked(useSetlistPerformanceData).mockReturnValue(perf);
+    render();
+    fireEvent.keyDown(window, { key: "n" });
+    const rows = within(sheet()!).getAllByTestId("play-next-medley-row");
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("Song c → Song d")]);
+    expect(within(sheet()!).getAllByTestId("play-next-row").map((row) => row.textContent)).not.toContainEqual(
+      expect.stringContaining("Song d")
+    );
+    fireEvent.click(rows[0]);
+    expect(perf.playNext).toHaveBeenCalledWith({ type: "move", songId: "c", afterKeys: ["a"] }, undefined);
+
+    // Free order on b: the medley is the setlist's next item, pinned, not listed again.
+    fireEvent.keyDown(window, { key: "l" });
+    fireEvent.click(screen.getByTestId("free-order-toggle"));
+    fireEvent.keyDown(window, { key: "l" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 4")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(within(sheet()!).getByTestId("play-next-continue").textContent).toContain("Song c");
+    expect(within(sheet()!).queryAllByTestId("play-next-medley-row")).toHaveLength(0);
+  });
+
   it("AC8: free order asks at the end of each song; Next again confirms the setlist's next item", () => {
     vi.mocked(useSetlistPerformanceData).mockReturnValue(data());
     render();

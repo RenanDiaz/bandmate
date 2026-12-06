@@ -144,6 +144,36 @@ describe("playNextGroups", () => {
     expect(playNextGroups(BASE, 0, songsById, library, "CANCION X").library.map((c) => c.song.id)).toEqual(["x"]);
   });
 
+  it("lists a medley as one candidate at its first item, remaining or played", () => {
+    const ahead = playNextGroups(BASE, 0, songsById, library, "");
+    expect(ahead.remaining.map((c) => [c.song.id, c.index])).toEqual([["b", 1], ["c", 2], ["e", 4]]);
+    expect(ahead.remaining[1].medley).toEqual({ id: "m", label: undefined, songs: [songsById.c, songsById.d] });
+    expect(ahead.library.map((c) => c.song.id)).toEqual(["x", "y"]);
+    const behind = playNextGroups(BASE, 4, songsById, library, "");
+    expect(behind.played.map((c) => [c.song.id, c.index, c.medley?.songs.length])).toEqual([
+      ["a", 0, undefined],
+      ["b", 1, undefined],
+      ["c", 2, 2],
+    ]);
+  });
+
+  it("matches a medley by its label or any member, and keeps every member in the row", () => {
+    const labelled = BASE.map((item) =>
+      item.type === "song" && item.medley ? ({ ...item, medley: { id: "m", label: "Éxitos" } } as SetlistItem) : item
+    );
+    const byMember = playNextGroups(labelled, 0, songsById, library, "cancion d");
+    expect(byMember.remaining.map((c) => c.medley?.songs.map((song) => song.id))).toEqual([["c", "d"]]);
+    expect(byMember.remaining[0].medley?.label).toBe("Éxitos");
+    expect(playNextGroups(labelled, 0, songsById, library, "exitos").remaining.map((c) => c.song.id)).toEqual(["c"]);
+    expect(playNextGroups(labelled, 0, songsById, library, "cafe").remaining.map((c) => c.song.id)).toEqual(["e"]);
+  });
+
+  it("skips a medley member whose song didn't load, and the medley being played", () => {
+    const withoutC = Object.fromEntries(Object.entries(songsById).filter(([id]) => id !== "c"));
+    expect(playNextGroups(BASE, 0, withoutC, library, "").remaining[1].medley?.songs.map((song) => song.id)).toEqual(["d"]);
+    expect(playNextGroups(BASE, 3, songsById, library, "").remaining.map((c) => c.song.id)).toEqual(["e"]);
+  });
+
   it("foldSearch drops accents and case", () => {
     expect(foldSearch("  Canción ")).toBe("cancion");
   });
