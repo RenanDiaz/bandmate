@@ -197,3 +197,45 @@ export function playNextGroups<S extends PlayNextSong>(
 
   return { remaining, played, library: libraryCandidates };
 }
+
+/** A band shown in Play next's "Other bands" group (AC11). */
+export interface PlayNextBand {
+  id: number;
+  name: string;
+  /** CSS background of the band's dot (`bandColorMap`). */
+  color: string;
+}
+
+export interface PlayNextOtherBandGroup<S extends PlayNextSong = PlayNextSong> {
+  band: PlayNextBand;
+  songs: PlayNextCandidate<S>[];
+}
+
+/**
+ * The other bands' songs grouped by band, in `bands` order, each by title,
+ * filtered by `query` like the other groups; bands with no song left are
+ * dropped. The songs a caller passes are already the ones this band lacks.
+ */
+export function otherBandGroups<S extends PlayNextSong & { band_id: number }>(
+  songs: readonly S[],
+  bands: readonly PlayNextBand[],
+  query: string
+): PlayNextOtherBandGroup<S>[] {
+  const folded = foldSearch(query);
+  const byBand = new Map<number, S[]>();
+  for (const song of songs) {
+    if (!matches(song, folded)) continue;
+    const list = byBand.get(song.band_id);
+    if (list) list.push(song);
+    else byBand.set(song.band_id, [song]);
+  }
+  return bands
+    .filter((band) => byBand.has(band.id))
+    .map((band) => ({
+      band,
+      songs: byBand
+        .get(band.id)!
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .map((song) => ({ song })),
+    }));
+}

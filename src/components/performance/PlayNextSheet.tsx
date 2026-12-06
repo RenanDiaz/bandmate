@@ -3,13 +3,20 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../../theme";
 import type { SetlistItem } from "../../services/setlistsService";
-import type { Song } from "../../services/songsService";
+import type { Song, SongMatchRow } from "../../services/songsService";
 import type { SheetMusic, SheetMusicSummary } from "../../services/songSheetMusicService";
 import type { PlayNextLibraryStatus } from "../../hooks/usePlayNextLibrary";
+import type { PlayNextOtherBandsStatus } from "../../hooks/usePlayNextOtherBands";
 import { useLatest } from "../../hooks/useLatest";
-import { playNextGroups, type PlayNextCandidate } from "../../utils/playNext";
-import { PlayNextSheetBody } from "./PlayNextSheetBody";
-import { CONTINUE_ROW, playNextRowIds, songRowId, type PlayNextContinueItem } from "./playNextRows";
+import {
+  otherBandGroups,
+  playNextGroups,
+  type PlayNextBand,
+  type PlayNextCandidate,
+  type PlayNextOtherBandGroup,
+} from "../../utils/playNext";
+import { PlayNextSheetBody, type PlayNextCopyState } from "./PlayNextSheetBody";
+import { CONTINUE_ROW, otherRowId, playNextRowIds, songRowId, type PlayNextContinueItem } from "./playNextRows";
 
 export interface PlayNextSheetProps {
   mode: "queue" | "advance" | "encore";
@@ -24,8 +31,21 @@ export interface PlayNextSheetProps {
   continueItem: PlayNextContinueItem | null;
   onPickContinue: () => void;
   onPickSong: (candidate: PlayNextCandidate<Song>) => void;
+  /** Phase 2: the other bands' songs this band lacks (`usePlayNextOtherBands`). */
+  otherBands?: {
+    bands: PlayNextBand[];
+    songs: SongMatchRow[];
+    status: PlayNextOtherBandsStatus;
+    retry: () => void;
+  };
+  onPickOtherSong?: (candidate: PlayNextCandidate<SongMatchRow>) => void;
+  copy?: PlayNextCopyState | null;
   onClose: () => void;
 }
+
+const NO_OTHER_SONGS: SongMatchRow[] = [];
+const NO_BANDS: PlayNextBand[] = [];
+const NO_GROUPS: PlayNextOtherBandGroup<SongMatchRow>[] = [];
 
 function hasFinePointer(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -48,6 +68,7 @@ export function PlayNextSheet(props: PlayNextSheetProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [playedOpen, setPlayedOpen] = useState(false);
+  const [otherToggled, setOtherToggled] = useState(false);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [autoFocusSearch] = useState(hasFinePointer);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +79,20 @@ export function PlayNextSheet(props: PlayNextSheetProps) {
     // The pinned "next in setlist" song is not listed twice.
     return pinnedSongId ? { ...all, remaining: all.remaining.filter((c) => c.song.id !== pinnedSongId) } : all;
   }, [props.items, props.currentIndex, props.songsById, props.library, query, pinnedSongId]);
-  const rowIds = useMemo(() => playNextRowIds(props.continueItem, groups, playedOpen), [props.continueItem, groups, playedOpen]);
+  const otherSongs = props.otherBands?.songs ?? NO_OTHER_SONGS;
+  const otherBandList = props.otherBands?.bands ?? NO_BANDS;
+  const otherGroups = useMemo(() => otherBandGroups(otherSongs, otherBandList, query), [otherSongs, otherBandList, query]);
+  // A search opens the group; otherwise it stays collapsed unless toggled.
+  const otherOpen = query.trim() !== "" || otherToggled;
+  // Nothing to check duplicates against while the library failed: its Retry comes first.
+  const otherStatus: PlayNextOtherBandsStatus =
+    !props.otherBands || props.libraryStatus === "error" ? "none" : props.otherBands.status;
+  const visibleOtherGroups = otherStatus === "ready" ? otherGroups : NO_GROUPS;
+
+  const rowIds = useMemo(
+    () => playNextRowIds(props.continueItem, groups, playedOpen, visibleOtherGroups, otherOpen),
+    [props.continueItem, groups, playedOpen, visibleOtherGroups, otherOpen]
+  );
 
   // The first row is highlighted when the sheet opens and whenever the list
   // no longer has the highlighted row (a new search).
@@ -77,9 +111,16 @@ export function PlayNextSheet(props: PlayNextSheetProps) {
     return map;
   }, [groups]);
 
+  const otherById = useMemo(() => {
+    const map = new Map<string, PlayNextCandidate<SongMatchRow>>();
+    for (const group of otherGroups) for (const candidate of group.songs) map.set(otherRowId(candidate.song.id), candidate);
+    return map;
+  }, [otherGroups]);
+
   const pick = (rowId: string | null) => {
     if (!rowId) return;
     if (rowId === CONTINUE_ROW) props.onPickContinue();
+    else if (otherById.has(rowId)) props.onPickOtherSong?.(otherById.get(rowId)!);
     else {
       const candidate = candidatesById.get(rowId);
       if (candidate) props.onPickSong(candidate);
@@ -161,6 +202,13 @@ export function PlayNextSheet(props: PlayNextSheetProps) {
           pdfCount={pdfCount}
           libraryStatus={props.libraryStatus}
           onRetryLibrary={props.onRetryLibrary}
+          otherGroups={visibleOtherGroups}
+          otherStatus={otherStatus}
+          otherOpen={otherOpen}
+          onToggleOther={() => setOtherToggled((open) => !open)}
+          onRetryOther={props.otherBands?.retry}
+          onPickOther={props.onPickOtherSong}
+          copy={props.copy}
           onClose={props.onClose}
         />
       </Panel>

@@ -3,12 +3,19 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { theme } from "../../theme";
 import { noIosZoom } from "../ui/fields";
-import type { PlayNextCandidate, PlayNextGroups, PlayNextSong } from "../../utils/playNext";
+import type { PlayNextCandidate, PlayNextGroups, PlayNextOtherBandGroup, PlayNextSong } from "../../utils/playNext";
 import type { PlayNextLibraryStatus } from "../../hooks/usePlayNextLibrary";
+import type { PlayNextOtherBandsStatus } from "../../hooks/usePlayNextOtherBands";
 
-import { CONTINUE_ROW, songRowId, type PlayNextContinueItem } from "./playNextRows";
+import { CONTINUE_ROW, otherRowId, songRowId, type PlayNextContinueItem } from "./playNextRows";
 
-export interface PlayNextSheetBodyProps<S extends PlayNextSong = PlayNextSong> {
+/** Another band's song being copied into this band, or whose copy failed (AC13). */
+export interface PlayNextCopyState {
+  songId: string;
+  status: "copying" | "failed";
+}
+
+export interface PlayNextSheetBodyProps<S extends PlayNextSong = PlayNextSong, O extends PlayNextSong = PlayNextSong> {
   /** "encore": opened from Next on the last item; "advance": free order at the end of a song; "queue": the button / N. */
   mode: "queue" | "advance" | "encore";
   query: string;
@@ -28,6 +35,15 @@ export interface PlayNextSheetBodyProps<S extends PlayNextSong = PlayNextSong> {
   pdfCount: (songId: string) => number | undefined;
   libraryStatus: PlayNextLibraryStatus;
   onRetryLibrary: () => void;
+  /** The other bands' songs this band lacks, by band (Phase 2); `none` hides the group. */
+  otherGroups?: readonly PlayNextOtherBandGroup<O>[];
+  otherStatus?: PlayNextOtherBandsStatus;
+  /** Collapsed while nothing is searched; a search opens it. */
+  otherOpen?: boolean;
+  onToggleOther?: () => void;
+  onRetryOther?: () => void;
+  onPickOther?: (candidate: PlayNextCandidate<O>) => void;
+  copy?: PlayNextCopyState | null;
   onClose: () => void;
 }
 
@@ -44,11 +60,21 @@ const CONTINUE_ICONS: Record<PlayNextContinueItem["type"], string> = {
  * library, and the songs already played (collapsed). Presentational: no
  * portal, no service call, static render tests.
  */
-export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBodyProps<S>) {
+export function PlayNextSheetBody<S extends PlayNextSong, O extends PlayNextSong = PlayNextSong>(
+  props: PlayNextSheetBodyProps<S, O>
+) {
   const { t } = useTranslation();
   const { groups, highlighted, query } = props;
+  const otherGroups = props.otherGroups ?? [];
+  const otherStatus = props.otherStatus ?? "none";
+  const searching = query.trim() !== "";
+  const otherCount = otherGroups.reduce((sum, group) => sum + group.songs.length, 0);
   const nothingMatches =
-    query.trim() !== "" && groups.remaining.length === 0 && groups.library.length === 0 && groups.played.length === 0;
+    searching &&
+    groups.remaining.length === 0 &&
+    groups.library.length === 0 &&
+    groups.played.length === 0 &&
+    otherCount === 0;
 
   const title =
     props.mode === "encore"
@@ -57,12 +83,15 @@ export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBo
       ? t("performance.playNext.advanceTitle")
       : t("performance.playNext.title");
 
-  const row = (candidate: PlayNextCandidate<S>, action: "next" | "back") => {
-    const id = songRowId(candidate.song.id);
+  const row = <T extends PlayNextSong>(
+    candidate: PlayNextCandidate<T>,
+    opts: { id: string; onPick: () => void; action?: string; pdfs?: boolean }
+  ) => {
+    const { id } = opts;
     const meta = [candidate.song.key, candidate.song.tempo ? t("performance.playNext.bpm", { tempo: candidate.song.tempo }) : null]
       .filter(Boolean)
       .join(" · ");
-    const pdfs = props.pdfCount(candidate.song.id);
+    const pdfs = opts.pdfs === false ? undefined : props.pdfCount(candidate.song.id);
     return (
       <Row
         key={id}
@@ -72,7 +101,7 @@ export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBo
         aria-selected={highlighted === id}
         $highlighted={highlighted === id}
         onMouseEnter={() => props.onHighlight(id)}
-        onClick={() => props.onPickSong(candidate)}
+        onClick={opts.onPick}
         data-testid="play-next-row"
       >
         <RowMain>
@@ -87,8 +116,79 @@ export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBo
             {pdfs}
           </PdfBadge>
         )}
-        {action === "back" && <RowAction>{t("performance.playNext.goBack")}</RowAction>}
+        {opts.action && <RowAction>{opts.action}</RowAction>}
       </Row>
+    );
+  };
+
+  const songRow = (candidate: PlayNextCandidate<S>, back = false) =>
+    row(candidate, {
+      id: songRowId(candidate.song.id),
+      onPick: () => props.onPickSong(candidate),
+      action: back ? t("performance.playNext.goBack") : undefined,
+    });
+
+  const otherRow = (candidate: PlayNextCandidate<O>) => {
+    const copy = props.copy?.songId === candidate.song.id ? props.copy : null;
+    return (
+      <div key={otherRowId(candidate.song.id)}>
+        {row(candidate, {
+          id: otherRowId(candidate.song.id),
+          onPick: () => props.onPickOther?.(candidate),
+          action: copy?.status === "copying" ? t("performance.playNext.copying") : undefined,
+          pdfs: false,
+        })}
+        {copy?.status === "failed" && (
+          <Hint role="alert" data-testid="play-next-copy-failed">
+            {t("performance.playNext.copyFailed")}{" "}
+            <LinkButton type="button" onClick={() => props.onPickOther?.(candidate)}>
+              {t("common.retry")}
+            </LinkButton>
+          </Hint>
+        )}
+      </div>
+    );
+  };
+
+  const otherBands = () => {
+    if (otherStatus === "none") return null;
+    if (searching && otherStatus === "ready" && otherCount === 0) return null;
+    const body = (
+      <>
+        {otherStatus === "loading" && <Hint>{t("performance.playNext.otherBandsLoading")}</Hint>}
+        {otherStatus === "error" && (
+          <Hint>
+            {t("performance.playNext.otherBandsError")}{" "}
+            <LinkButton type="button" onClick={props.onRetryOther}>
+              {t("common.retry")}
+            </LinkButton>
+          </Hint>
+        )}
+        {otherGroups.map((group) => (
+          <div key={group.band.id} data-testid="play-next-other-band">
+            <BandHeader>
+              <BandDot style={{ background: group.band.color }} aria-hidden="true" />
+              {group.band.name}
+            </BandHeader>
+            {group.songs.map(otherRow)}
+          </div>
+        ))}
+      </>
+    );
+    return (
+      <Section data-testid="play-next-other-bands">
+        {searching ? (
+          <SectionTitle>{t("performance.playNext.otherBands")}</SectionTitle>
+        ) : (
+          <PlayedToggle type="button" onClick={props.onToggleOther} aria-expanded={!!props.otherOpen}>
+            <i className={`bi bi-chevron-${props.otherOpen ? "down" : "right"}`} aria-hidden="true"></i>
+            {otherStatus === "ready"
+              ? t("performance.playNext.otherBandsCount", { count: otherCount })
+              : t("performance.playNext.otherBands")}
+          </PlayedToggle>
+        )}
+        {(searching || props.otherOpen || otherStatus !== "ready") && body}
+      </Section>
     );
   };
 
@@ -140,26 +240,31 @@ export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBo
         {groups.remaining.length > 0 && (
           <Section>
             <SectionTitle>{t("performance.playNext.thisSetlist")}</SectionTitle>
-            {groups.remaining.map((candidate) => row(candidate, "next"))}
+            {groups.remaining.map((candidate) => songRow(candidate))}
           </Section>
         )}
 
-        <Section>
-          <SectionTitle>{t("performance.playNext.bandLibrary")}</SectionTitle>
-          {props.libraryStatus === "loading" && <Hint>{t("performance.playNext.libraryLoading")}</Hint>}
-          {props.libraryStatus === "error" && (
-            <Hint>
-              {t("performance.playNext.libraryError")}{" "}
-              <LinkButton type="button" onClick={props.onRetryLibrary}>
-                {t("common.retry")}
-              </LinkButton>
-            </Hint>
-          )}
-          {props.libraryStatus === "ready" && groups.library.length === 0 && !nothingMatches && (
-            <Hint>{t("performance.playNext.libraryEmpty")}</Hint>
-          )}
-          {groups.library.map((candidate) => row(candidate, "next"))}
-        </Section>
+        {/* A search that matches none of the library hides it (its "all in this setlist" hint would be wrong). */}
+        {!(searching && props.libraryStatus === "ready" && groups.library.length === 0) && (
+          <Section>
+            <SectionTitle>{t("performance.playNext.bandLibrary")}</SectionTitle>
+            {props.libraryStatus === "loading" && <Hint>{t("performance.playNext.libraryLoading")}</Hint>}
+            {props.libraryStatus === "error" && (
+              <Hint>
+                {t("performance.playNext.libraryError")}{" "}
+                <LinkButton type="button" onClick={props.onRetryLibrary}>
+                  {t("common.retry")}
+                </LinkButton>
+              </Hint>
+            )}
+            {props.libraryStatus === "ready" && groups.library.length === 0 && (
+              <Hint>{t("performance.playNext.libraryEmpty")}</Hint>
+            )}
+            {groups.library.map((candidate) => songRow(candidate))}
+          </Section>
+        )}
+
+        {otherBands()}
 
         {groups.played.length > 0 && (
           <Section>
@@ -167,7 +272,7 @@ export function PlayNextSheetBody<S extends PlayNextSong>(props: PlayNextSheetBo
               <i className={`bi bi-chevron-${props.playedOpen ? "down" : "right"}`} aria-hidden="true"></i>
               {t("performance.playNext.alreadyPlayed", { count: groups.played.length })}
             </PlayedToggle>
-            {props.playedOpen && groups.played.map((candidate) => row(candidate, "back"))}
+            {props.playedOpen && groups.played.map((candidate) => songRow(candidate, true))}
           </Section>
         )}
 
@@ -340,6 +445,23 @@ const PlayedToggle = styled.button`
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
+`;
+
+const BandHeader = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  margin: ${theme.space[2]} 0 ${theme.space[1]};
+  font-size: ${theme.fontSizes.bodySm};
+  font-weight: ${theme.fontWeights.semibold};
+  color: var(--color-text-primary);
+`;
+
+const BandDot = styled.span`
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
 `;
 
 const Hint = styled.p`

@@ -1501,7 +1501,14 @@
       "freeOrder": "Free order",
       "freeOrderHint": "Next asks which song comes next",
       "youPick": "You pick · next in setlist",
-      "encore": "Encore"
+      "encore": "Encore",
+      "otherBands": "Other bands",
+      "otherBandsCount_one": "From my other bands ({{count}})",
+      "otherBandsCount_other": "From my other bands ({{count}})",
+      "otherBandsLoading": "Loading your other bands' songs…",
+      "otherBandsError": "Couldn't load your other bands' songs.",
+      "copying": "Copying…",
+      "copyFailed": "Couldn't copy this song into the band."
     }
   },
   "sectionEditor": {

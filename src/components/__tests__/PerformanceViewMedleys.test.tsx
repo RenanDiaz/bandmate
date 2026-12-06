@@ -51,6 +51,7 @@ function data(overrides: Partial<PerformanceData> = {}): PerformanceData {
     playNextStatus: "idle",
     retryPlayNext: vi.fn(),
     refreshSetlist: vi.fn(async () => undefined),
+    copyFromOtherBand: vi.fn(),
     source: "network",
     unavailableSheetMusicIds: new Set(),
     capabilities: { canReorder: true, canUpload: true, canSync: true, canEditNotes: true, canPlayNext: true },

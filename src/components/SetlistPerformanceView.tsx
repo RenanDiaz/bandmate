@@ -24,7 +24,7 @@ import {
   getSetlistItemKey,
 } from "../services/setlistsService";
 import type { SetlistItem, SetlistSpecialItem } from "../services/setlistsService";
-import type { Song } from "../services/songsService";
+import type { Song, SongMatchRow } from "../services/songsService";
 import { SEO } from "./SEO";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/useToast";
@@ -70,6 +70,8 @@ import { SetlistRowMenu } from "./setlist-builder/SetlistRowMenu";
 import { PlayNextSheet } from "./performance/PlayNextSheet";
 import type { PlayNextContinueItem } from "./performance/playNextRows";
 import { usePlayNextLibrary } from "../hooks/usePlayNextLibrary";
+import { usePlayNextOtherBands } from "../hooks/usePlayNextOtherBands";
+import type { PlayNextCopyState } from "./performance/PlayNextSheetBody";
 import { playNextOp, type PlayNextCandidate } from "../utils/playNext";
 import type { SyncItemPosition } from "../services/performanceSessionService";
 import { isSongTarget, performanceTargetKey, type PerformanceTarget } from "../hooks/performanceTarget";
@@ -495,11 +497,24 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
   const [playNextMode, setPlayNextMode] = useState<"queue" | "advance" | "encore" | null>(null);
   const [freeOrder, setFreeOrder] = useState(false);
   const canPlayNext = capabilities.canPlayNext && !isSong && syncRole !== "viewer" && !isReorderMode;
-  const playNextLibrary = usePlayNextLibrary(setlist?.band_id, capabilities.canPlayNext && !isSong && perf.status === "ready");
-  const closePlayNext = useCallback(() => setPlayNextMode(null), []);
+  const playNextDataEnabled = capabilities.canPlayNext && !isSong && perf.status === "ready";
+  const playNextLibrary = usePlayNextLibrary(setlist?.band_id, playNextDataEnabled);
+  const playNextOtherBands = usePlayNextOtherBands(
+    setlist?.band_id,
+    playNextDataEnabled,
+    playNextLibrary.status === "ready" ? playNextLibrary.songs : null
+  );
+  // Another band's song being copied (or whose copy failed) from the open sheet.
+  const [playNextCopy, setPlayNextCopy] = useState<PlayNextCopyState | null>(null);
+  const closePlayNext = useCallback(() => {
+    setPlayNextMode(null);
+    setPlayNextCopy(null);
+  }, []);
   // A viewer, an offline device or reorder mode can't pick: close an open sheet.
   useEffect(() => {
-    if (!canPlayNext) setPlayNextMode(null);
+    if (canPlayNext) return;
+    setPlayNextMode(null);
+    setPlayNextCopy(null);
   }, [canPlayNext]);
 
   // Move to a pending item once the items include it (a pick applied, or the
@@ -1059,12 +1074,15 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
   const handlePlayNextSong = (candidate: PlayNextCandidate<Song>) => {
     const advance = playNextMode !== "queue";
     setPlayNextMode(null);
+    setPlayNextCopy(null);
     const op = playNextOp(setlistItems, currentIndex, candidate.song.id);
     if (!op) {
       // Already next (or in the current medley): just go there when asked to.
-      if (advance && candidate.index !== undefined && candidate.index > currentIndex) {
-        setCurrentIndex(candidate.index);
-        if (syncRole === "host") syncAt(candidate.index);
+      const index =
+        candidate.index ?? setlistItems.findIndex((item) => isSongItem(item) && item.song_id === candidate.song.id);
+      if (advance && index > currentIndex) {
+        setCurrentIndex(index);
+        if (syncRole === "host") syncAt(index);
       }
       return;
     }
@@ -1075,6 +1093,29 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     }
     if (advance) pendingKeyRef.current = { key: op.songId, sync: true };
     perf.playNext(op, op.type === "insert" ? candidate.song : undefined);
+  };
+
+  // After the copy's await: the sheet may have closed, the song may have moved on.
+  const playNextAfterCopyRef = useLatest({ open: playNextMode !== null, pick: handlePlayNextSong });
+
+  // Phase 2: another band's song is copied into this band first (AC12); the
+  // sheet stays open meanwhile and a failure shows on the row with Retry (AC13).
+  const handlePlayNextOtherSong = async (candidate: PlayNextCandidate<SongMatchRow>) => {
+    if (playNextCopy?.status === "copying") return;
+    const sourceId = candidate.song.id;
+    setPlayNextCopy({ songId: sourceId, status: "copying" });
+    let song: Song;
+    try {
+      song = await perf.copyFromOtherBand(sourceId, playNextLibrary.songs);
+    } catch (error) {
+      console.warn("Play next: song not copied from the other band:", error);
+      setPlayNextCopy((copy) => (copy?.songId === sourceId ? { songId: sourceId, status: "failed" } : copy));
+      return;
+    }
+    playNextLibrary.add(song);
+    // Closed while copying: the copy stays in the library, the setlist is left alone.
+    if (!playNextAfterCopyRef.current.open) return;
+    playNextAfterCopyRef.current.pick({ song });
   };
 
   const toggleFullscreen = () => {
@@ -2042,6 +2083,9 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
           continueItem={playNextContinueItem()}
           onPickContinue={handlePlayNextContinue}
           onPickSong={handlePlayNextSong}
+          otherBands={playNextOtherBands}
+          onPickOtherSong={handlePlayNextOtherSong}
+          copy={playNextCopy}
           onClose={closePlayNext}
         />
       )}

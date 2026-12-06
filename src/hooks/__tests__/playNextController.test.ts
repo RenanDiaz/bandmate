@@ -179,4 +179,21 @@ describe("PlayNextController", () => {
     await flush();
     expect(controller.overlay(rowsOf(getBase())).sheetMusicBySongId.x).toEqual([sm]);
   });
+
+  it("reloadSheetMusic shows PDFs that arrived after the rows read the song (copy from another band)", async () => {
+    const pdf = { id: "pdf", song_id: "x" } as never;
+    const loadSheetMusic = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([pdf]);
+    const { controller, getBase } = setup({ loadSheetMusic });
+    controller.pick(playNextOp(getBase().songs, 2, "x") as PlayNextWriteOp, songRow("x"));
+    await flush();
+    // The session's rows now carry the song with no PDF (read before the copy landed).
+    const rows = { ...rowsOf(getBase()), sheetMusicBySongId: { x: [] } };
+    expect(controller.overlay(rows).sheetMusicBySongId.x).toEqual([]);
+    controller.reloadSheetMusic("x");
+    await flush();
+    expect(controller.overlay(rows).sheetMusicBySongId.x).toEqual([pdf]);
+    // An upload since then replaces the rows' list: the rows win again.
+    const uploaded = [{ id: "mine", song_id: "x" } as never];
+    expect(controller.overlay({ ...rows, sheetMusicBySongId: { x: uploaded } }).sheetMusicBySongId.x).toBe(uploaded);
+  });
 });

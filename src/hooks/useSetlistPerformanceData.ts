@@ -11,7 +11,8 @@ import {
   type SetlistItem,
 } from "../services/setlistsService";
 import type { Song } from "../services/songsService";
-import { getSheetMusicForSongs, type SheetMusic } from "../services/songSheetMusicService";
+import { copySheetMusicToSong, getSheetMusicForSongs, type SheetMusic } from "../services/songSheetMusicService";
+import { copySongForPlayNext } from "./playNextCopy";
 import type { PlayNextWriteOp } from "../utils/playNext";
 import { PlayNextController, type PlayNextWriteStatus } from "./playNextController";
 import { networkPerformanceDataSource, type PerformanceLoadError } from "./performanceDataSource";
@@ -91,6 +92,13 @@ export interface PerformanceData {
   retryPlayNext: () => void;
   /** A sync viewer: re-read the setlist after the host changed it. Never rejects. */
   refreshSetlist: () => Promise<void>;
+  /**
+   * Play next from another band (Phase 2): copies the song into the setlist's
+   * band, or finds the one it already has in `bandSongs`, and resolves with
+   * this band's song; rejects with nothing changed. A copy's sheet music
+   * follows in the background and shows when it lands (a failure only logs).
+   */
+  copyFromOtherBand: (sourceSongId: string, bandSongs: readonly Song[]) => Promise<Song>;
 }
 
 const LOADING: PerformanceDataState = {
@@ -300,6 +308,26 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     playNextRef.current?.retry();
   }, []);
 
+  const bandIdOfSetlist = rows?.setlist.band_id;
+  const copyFromOtherBand = useCallback(
+    async (sourceSongId: string, bandSongs: readonly Song[]): Promise<Song> => {
+      if (bandIdOfSetlist === undefined) throw new Error("Performance data not loaded");
+      const bandId = bandIdOfSetlist;
+      const { song, copiedFrom } = await copySongForPlayNext(sourceSongId, bandId, bandSongs);
+      if (copiedFrom) {
+        const controller = playNextRef.current;
+        copySheetMusicToSong(copiedFrom, { songId: song.id, bandId })
+          .then((result) => {
+            if (result.failed > 0) console.warn(`Play next: ${result.failed} sheet music file(s) not copied`);
+            if (result.copied > 0) controller?.reloadSheetMusic(song.id);
+          })
+          .catch((error) => console.warn("Play next: sheet music not copied:", error));
+      }
+      return song;
+    },
+    [bandIdOfSetlist]
+  );
+
   const refreshSetlist = useCallback(async () => {
     try {
       await controllerRef.current?.getSession()?.refreshSetlist();
@@ -337,5 +365,6 @@ export function useSetlistPerformanceData(targetInput: PerformanceTarget | undef
     playNextStatus: playNextState.status,
     retryPlayNext,
     refreshSetlist,
+    copyFromOtherBand,
   };
 }

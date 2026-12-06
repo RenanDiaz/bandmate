@@ -1502,7 +1502,14 @@
       "freeOrder": "Orden libre",
       "freeOrderHint": "Siguiente pregunta qué canción sigue",
       "youPick": "Tú eliges · siguiente en el setlist",
-      "encore": "Otra"
+      "encore": "Otra",
+      "otherBands": "Otras bandas",
+      "otherBandsCount_one": "De mis otras bandas ({{count}})",
+      "otherBandsCount_other": "De mis otras bandas ({{count}})",
+      "otherBandsLoading": "Cargando las canciones de tus otras bandas…",
+      "otherBandsError": "No se pudieron cargar las canciones de tus otras bandas.",
+      "copying": "Copiando…",
+      "copyFailed": "No se pudo copiar la canción a la banda."
     }
   },
   "sectionEditor": {

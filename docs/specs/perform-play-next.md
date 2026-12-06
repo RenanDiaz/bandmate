@@ -1,6 +1,6 @@
 # Spec: Play next — encores and free order in performance mode
 
-> **Status:** Phase 1 implemented (PRs 1.1–1.2), manual validation pending; Phases 2–4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
+> **Status:** Phases 1–2 implemented (PRs 1.1, 1.2, 2.1), manual validation pending; Phases 3–4 not started · **Created:** 2026-12-06 · **Owner:** Renán Díaz
 > **Origin:** two situations on stage, in performance mode:
 > 1. "Llegamos al final y piden otra, y vamos a tocar otra canción que no está
 >    en el setlist, pero sí en songs (o quizás en el songbook de otra de mis
@@ -248,8 +248,9 @@ the page's life, so shipping the client first breaks nothing. The table is alrea
   insert of a song already in the setlist becomes a move.
 - `playNextGroups(items, currentIndex, songsById, library, query)` → the
   sheet's groups (`remaining`, `played`, `library`), filtered by
-  `foldSearch` (case and accents) and de-duplicated (AC2). Phase 2 adds the
-  other bands (AC11).
+  `foldSearch` (case and accents) and de-duplicated (AC2).
+- `otherBandGroups(songs, bands, query)` → the other bands' songs by band,
+  same filter (Phase 2, AC11).
 
 All unit-tested (medleys, last item, already played, item removed meanwhile).
 
@@ -296,10 +297,24 @@ target, created by `useSetlistPerformanceData`):
 the view keeps `isReorderMode` false while the sheet is open, so the
 replacement is taken.
 
-The copy from another band (Phase 2) runs before the pick (`playNext`):
-`findDuplicateSong` → `createSongs([songCopyInput(song, bandId)])` → the op
-with the new song id; then, fire and forget, `copySheetMusicToSong(source,
-{ songId, bandId })` followed by `session.refresh()` (sheet music re-read).
+The copy from another band (Phase 2) runs before the pick, as built in
+PR 2.1: `useSetlistPerformanceData().copyFromOtherBand(sourceId, bandSongs)`
+→ `copySongForPlayNext` (`src/hooks/playNextCopy.ts`): the source's full row
+(`getSongsByIds`), `findDuplicateSong` against this band's songs (found →
+that song, nothing copied), else `createSongs([songCopyInput(source,
+bandId)])`. The view then picks the resulting song like a library song (a
+song the band already had and that is in the setlist is moved, or jumped
+to). Fire and forget: `copySheetMusicToSong(source, { songId, bandId })`,
+then `PlayNextController.reloadSheetMusic(songId)`, which shows the PDFs
+even if the session's rows already hold an (empty) list for the song, until
+an upload replaces that list. `createSongs` reads the user with
+`getSessionUser()` since PR 2.1 (weak signal on stage).
+
+**Exception to decision 6, accepted:** the copy itself is awaited — the
+setlist must reference this band's song id. The sheet stays open with
+"Copying…" on the row (one or two round-trips); a failure stays on the row
+with Retry and nothing is written (AC13). Closing the sheet meanwhile leaves
+the setlist alone; a copy that finishes anyway stays in the band's library.
 
 ### 3.5 UI
 
@@ -366,7 +381,18 @@ band B with PDFs: lyrics at once, PDFs a few seconds later; pick a song band
 A already has under another spelling: no copy; the copied song is in A's
 library afterwards.
 
-- **PR 2.1 — Other bands group and copy on pick.**
+- **PR 2.1 — Other bands group and copy on pick.** `usePlayNextOtherBands`
+  (one `getSongsForBands` read of the other bands, leaves out what this band
+  has with `createDuplicateFinder` — `findDuplicateSong` prepared once, same
+  answers, ≈15× faster for a few hundred songs per side — and lists nothing
+  until the band's library has loaded), `otherBandGroups` (by band, name +
+  `bandColorMap` dot), `copySongForPlayNext`, `copyFromOtherBand` on the
+  hook, `PlayNextController.reloadSheetMusic`, the sheet's group (collapsed
+  behind "From my other bands (n)" until something is searched: a request
+  is searched for, and hundreds of rows would bury the setlist) and the
+  row's Copying / failed + Retry states. Known limit: a sync viewer that
+  re-reads the setlist before the PDFs are copied sees them only after its
+  next re-read or a reload.
 
 ### Phase 3 — After the show
 

@@ -29,8 +29,18 @@ vi.mock("../../hooks/usePerformanceSync", () => ({
   },
 }));
 vi.mock("../../hooks/usePlayNextLibrary", () => ({
-  usePlayNextLibrary: () => ({ songs: [libraryX], status: "ready", retry: vi.fn(), sheetMusic: null }),
+  usePlayNextLibrary: () => ({ songs: [libraryX], status: "ready", retry: vi.fn(), sheetMusic: null, add: library.add }),
 }));
+const library = vi.hoisted(() => ({ add: vi.fn() }));
+const other = vi.hoisted(() => ({
+  value: { bands: [], songs: [], status: "none", retry: () => undefined } as {
+    bands: Array<{ id: number; name: string; color: string }>;
+    songs: Array<{ id: string; band_id: number; title: string; artist?: string }>;
+    status: "none" | "loading" | "ready" | "error";
+    retry: () => void;
+  },
+}));
+vi.mock("../../hooks/usePlayNextOtherBands", () => ({ usePlayNextOtherBands: () => other.value }));
 vi.mock("../SyncControls", () => ({ SyncControls: () => <div data-testid="sync-controls" /> }));
 vi.mock("../offline/OfflineDownloadAction", () => ({ OfflineDownloadAction: () => <div data-testid="offline-toolbar" /> }));
 vi.mock("react-pdf", () => ({ Document: () => null, Page: () => null, pdfjs: { GlobalWorkerOptions: {} } }));
@@ -70,6 +80,7 @@ function data(overrides: Partial<PerformanceData> = {}): PerformanceData {
     playNextStatus: "idle",
     retryPlayNext: vi.fn(),
     refreshSetlist: vi.fn(async () => undefined),
+    copyFromOtherBand: vi.fn(),
     source: "network",
     unavailableSheetMusicIds: new Set(),
     capabilities: { canReorder: true, canUpload: true, canSync: true, canEditNotes: true, canPlayNext: true },
@@ -92,6 +103,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   sync.role = null;
+  other.value = { bands: [], songs: [], status: "none", retry: () => undefined };
   sync.syncSongIndex = vi.fn(async () => undefined);
   // jsdom has no scrollIntoView (the song list scrolls its active row into view).
   Element.prototype.scrollIntoView = vi.fn();
@@ -256,5 +268,99 @@ describe("PerformanceView Play next with sync (§1 #9, AC9)", () => {
     vi.mocked(useSetlistPerformanceData).mockReturnValue({ ...saved, setlist: { ...saved.setlist!, updated_at: "2026-12-06T22:30:00Z" } });
     setContext({ ...ctx });
     expect(sync.syncSongIndex).toHaveBeenCalledWith(0, { itemKey: "a", itemsUpdatedAt: "2026-12-06T22:30:00Z" });
+  });
+
+  describe("Phase 2: from my other bands", () => {
+    const OTHER = {
+      bands: [{ id: 9, name: "Trío Nocturno", color: "#0E7490" }],
+      songs: [{ id: "o1", band_id: 9, title: "Bésame mucho", artist: "Velázquez" }],
+      status: "ready" as const,
+      retry: () => undefined,
+    };
+
+    it("AC11: the group is collapsed with a count, and a search shows it by band", () => {
+      other.value = OTHER;
+      vi.mocked(useSetlistPerformanceData).mockReturnValue(data());
+      render();
+      fireEvent.click(screen.getByTestId("play-next-button"));
+      const group = within(sheet()!).getByTestId("play-next-other-bands");
+      expect(group.textContent).toContain("From my other bands (1)");
+      expect(group.textContent).not.toContain("Bésame mucho");
+      fireEvent.change(within(sheet()!).getByRole("searchbox"), { target: { value: "besame" } });
+      expect(within(sheet()!).getByTestId("play-next-other-band").textContent).toContain("Trío Nocturno");
+      expect(rowNamed("Bésame mucho")).toBeTruthy();
+    });
+
+    it("AC12: picking one copies it into the band, then inserts the copy after the current song", async () => {
+      other.value = OTHER;
+      const copy = { ...song("n1", "Bésame mucho"), lyrics: "la" };
+      const perf = data({ copyFromOtherBand: vi.fn(async () => copy) });
+      vi.mocked(useSetlistPerformanceData).mockReturnValue(perf);
+      render();
+      fireEvent.click(screen.getByTestId("play-next-button"));
+      fireEvent.change(within(sheet()!).getByRole("searchbox"), { target: { value: "besame" } });
+      await act(async () => {
+        fireEvent.click(rowNamed("Bésame mucho"));
+      });
+      expect(perf.copyFromOtherBand).toHaveBeenCalledWith("o1", [libraryX]);
+      expect(library.add).toHaveBeenCalledWith(copy);
+      expect(perf.playNext).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "insert", songId: "n1", afterKeys: ["a"] }),
+        copy
+      );
+      expect(sheet()).toBeNull();
+    });
+
+    it("a song the band already has (found by the copy) is moved, not inserted", async () => {
+      other.value = OTHER;
+      const perf = data({ copyFromOtherBand: vi.fn(async () => c) });
+      vi.mocked(useSetlistPerformanceData).mockReturnValue(perf);
+      render();
+      fireEvent.click(screen.getByTestId("play-next-button"));
+      fireEvent.change(within(sheet()!).getByRole("searchbox"), { target: { value: "besame" } });
+      await act(async () => {
+        fireEvent.click(rowNamed("Bésame mucho"));
+      });
+      expect(perf.playNext).toHaveBeenCalledWith(expect.objectContaining({ type: "move", songId: "c" }), undefined);
+    });
+
+    it("AC13: a failed copy leaves the setlist alone and offers Retry on the row", async () => {
+      other.value = OTHER;
+      const copyFromOtherBand = vi.fn().mockRejectedValueOnce(new Error("offline"));
+      const perf = data({ copyFromOtherBand });
+      vi.mocked(useSetlistPerformanceData).mockReturnValue(perf);
+      render();
+      fireEvent.click(screen.getByTestId("play-next-button"));
+      fireEvent.change(within(sheet()!).getByRole("searchbox"), { target: { value: "besame" } });
+      await act(async () => {
+        fireEvent.click(rowNamed("Bésame mucho"));
+      });
+      expect(perf.playNext).not.toHaveBeenCalled();
+      const failed = within(sheet()!).getByTestId("play-next-copy-failed");
+      expect(failed.textContent).toContain("Couldn't copy this song");
+      copyFromOtherBand.mockResolvedValueOnce({ ...song("n1", "Bésame mucho"), lyrics: "la" });
+      await act(async () => {
+        fireEvent.click(within(failed).getByRole("button", { name: "Retry" }));
+      });
+      expect(copyFromOtherBand).toHaveBeenCalledTimes(2);
+      expect(perf.playNext).toHaveBeenCalledWith(expect.objectContaining({ type: "insert", songId: "n1" }), expect.anything());
+    });
+
+    it("closing the sheet while copying leaves the setlist alone", async () => {
+      other.value = OTHER;
+      let resolve: (value: unknown) => void = () => undefined;
+      const perf = data({ copyFromOtherBand: vi.fn(() => new Promise((r) => (resolve = r))) as PerformanceData["copyFromOtherBand"] });
+      vi.mocked(useSetlistPerformanceData).mockReturnValue(perf);
+      render();
+      fireEvent.click(screen.getByTestId("play-next-button"));
+      fireEvent.change(within(sheet()!).getByRole("searchbox"), { target: { value: "besame" } });
+      fireEvent.click(rowNamed("Bésame mucho"));
+      expect(rowNamed("Bésame mucho").textContent).toContain("Copying…");
+      fireEvent.keyDown(window, { key: "Escape" });
+      await act(async () => {
+        resolve({ ...song("n1", "Bésame mucho"), lyrics: "la" });
+      });
+      expect(perf.playNext).not.toHaveBeenCalled();
+    });
   });
 });

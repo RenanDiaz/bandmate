@@ -43,6 +43,12 @@ export class PlayNextController {
   private pending: PlayNextWriteOp[] = [];
   private extraSongs: Record<string, Song> = {};
   private extraSheetMusic: Record<string, SheetMusic[]> = {};
+  /**
+   * Sheet music reloaded after the session read it (a copy from another band
+   * finished): wins over the rows' list as long as that list is the one the
+   * rows had at reload time (an upload since then replaces it, and wins).
+   */
+  private reloadedOver = new Map<string, SheetMusic[] | undefined>();
   private status: PlayNextWriteStatus = "idle";
   private running: Promise<void> | null = null;
   private disposed = false;
@@ -98,6 +104,16 @@ export class PlayNextController {
     void this.run();
   }
 
+  /**
+   * Reads a song's sheet music again (the PDFs copied from another band have
+   * arrived) and shows it, even when the session already has a list for it.
+   */
+  reloadSheetMusic(songId: string): void {
+    if (this.disposed) return;
+    const before = this.memoRows?.sheetMusicBySongId[songId];
+    this.loadSheetMusicFor(songId, () => this.reloadedOver.set(songId, before));
+  }
+
   /** After a failed write: writes the picks still pending. */
   retry(): void {
     if (this.status !== "failed" || this.disposed) return;
@@ -127,7 +143,11 @@ export class PlayNextController {
         ? rows.songsById
         : { ...rows.songsById, ...Object.fromEntries(missingSongs.map((id) => [id, this.extraSongs[id]])) };
 
-    const missingSheetMusic = Object.keys(this.extraSheetMusic).filter((id) => !(id in rows.sheetMusicBySongId));
+    const missingSheetMusic = Object.keys(this.extraSheetMusic).filter(
+      (id) =>
+        !(id in rows.sheetMusicBySongId) ||
+        (this.reloadedOver.has(id) && this.reloadedOver.get(id) === rows.sheetMusicBySongId[id])
+    );
     const sheetMusicBySongId =
       missingSheetMusic.length === 0
         ? rows.sheetMusicBySongId
@@ -157,11 +177,12 @@ export class PlayNextController {
     return out;
   }
 
-  private loadSheetMusicFor(songId: string): void {
+  private loadSheetMusicFor(songId: string, onLoaded?: () => void): void {
     this.deps
       .loadSheetMusic(songId)
       .then((list) => {
         if (this.disposed) return;
+        onLoaded?.();
         this.extraSheetMusic = { ...this.extraSheetMusic, [songId]: list };
         this.changed();
       })

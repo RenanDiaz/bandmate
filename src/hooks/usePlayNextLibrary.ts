@@ -48,5 +48,10 @@ export function usePlayNextLibrary(bandId: number | undefined, enabled: boolean)
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { songs, status, retry, sheetMusic };
+  /** A song copied into the band on stage (Phase 2): listed from now on, never twice. */
+  const add = useCallback((song: Song) => {
+    setSongs((prev) => (prev.some((row) => row.id === song.id) ? prev : [...prev, song]));
+  }, []);
+
+  return { songs, status, retry, sheetMusic, add };
 }

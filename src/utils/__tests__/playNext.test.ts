@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetlistItem } from "../../services/setlistsService";
-import { applyPlayNextOp, foldSearch, groupEnd, groupStart, playNextGroups, playNextOp } from "../playNext";
+import { applyPlayNextOp, foldSearch, groupEnd, groupStart, otherBandGroups, playNextGroups, playNextOp } from "../playNext";
 
 const NOW = new Date("2026-12-06T22:00:00.000Z");
 
@@ -135,5 +135,30 @@ describe("playNextGroups", () => {
 
   it("foldSearch drops accents and case", () => {
     expect(foldSearch("  Canción ")).toBe("cancion");
+  });
+});
+
+describe("otherBandGroups (Phase 2, AC11)", () => {
+  const bands = [
+    { id: 9, name: "A band", color: "red" },
+    { id: 3, name: "B band", color: "blue" },
+    { id: 4, name: "C band", color: "green" },
+  ];
+  const songs = [
+    { id: "1", band_id: 3, title: "Zamba" },
+    { id: "2", band_id: 3, title: "Bésame mucho", artist: "Velázquez" },
+    { id: "3", band_id: 9, title: "Clandestino" },
+  ];
+
+  it("groups by band in the given order, each by title, and drops empty bands", () => {
+    const groups = otherBandGroups(songs, bands, "");
+    expect(groups.map((g) => g.band.id)).toEqual([9, 3]);
+    expect(groups[1].songs.map((c) => c.song.title)).toEqual(["Bésame mucho", "Zamba"]);
+  });
+
+  it("filters by title or artist, ignoring accents", () => {
+    expect(otherBandGroups(songs, bands, "besame").map((g) => g.songs.map((c) => c.song.id))).toEqual([["2"]]);
+    expect(otherBandGroups(songs, bands, "velaz")[0].songs[0].song.id).toBe("2");
+    expect(otherBandGroups(songs, bands, "nothing")).toEqual([]);
   });
 });
