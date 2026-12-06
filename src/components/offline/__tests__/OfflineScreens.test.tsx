@@ -200,6 +200,23 @@ describe("OfflineSetlistDetail (§7.3)", () => {
     expect(within(detail).getByRole("link", { name: /Perform/ }).getAttribute("href")).toBe("/setlists/s1/perform");
   });
 
+  it("badges a song added on stage (perform-play-next AC14)", async () => {
+    const rows = serverRows();
+    rows.setlist = setlistRow([
+      { type: "song", song_id: "a", position: 0 },
+      { type: "song", song_id: "b", position: 1, live: { kind: "added", added_at: "2026-12-06T22:00:00Z" } },
+    ]);
+    const records = performSnapshotRecords(rows, { stored: ["a1", "a2", "b1"] });
+    vi.mocked(offline.getSnapshot).mockResolvedValue(records[offlineKeys.snapshot("s1")] as OfflineSnapshot);
+    vi.mocked(offline.getSnapshotMeta).mockResolvedValue(records[offlineKeys.snapshotMeta("s1")] as OfflineSnapshotMeta);
+
+    renderApp(<AppMain />, { ctx: offlineCtx(), path: "/setlists/s1" });
+    const detail = await screen.findByTestId("offline-setlist-detail");
+    const songs = within(detail).getAllByTestId("offline-item-song");
+    expect(within(songs[0]).queryByTestId("live-mark-badge")).toBeNull();
+    expect(within(songs[1]).getByTestId("live-mark-badge").textContent).toMatch(/Added live/);
+  });
+
   it("no snapshot → 'Not available offline' with a link home, no online view", async () => {
     renderApp(<AppMain />, { ctx: offlineCtx(), path: "/setlists/s2" });
     expect(await screen.findByText("Not available offline")).toBeTruthy();

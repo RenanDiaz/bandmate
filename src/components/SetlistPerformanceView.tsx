@@ -23,8 +23,8 @@ import {
   isSectionItem,
   getSetlistItemKey,
 } from "../services/setlistsService";
-import type { SetlistSpecialItem } from "../services/setlistsService";
-import type { Song } from "../services/songsService";
+import type { SetlistItem, SetlistSpecialItem } from "../services/setlistsService";
+import type { Song, SongMatchRow } from "../services/songsService";
 import { SEO } from "./SEO";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/useToast";
@@ -67,6 +67,13 @@ import {
   type SetlistMedleyGroup,
 } from "../utils/setlistGroups";
 import { SetlistRowMenu } from "./setlist-builder/SetlistRowMenu";
+import { PlayNextSheet } from "./performance/PlayNextSheet";
+import type { PlayNextContinueItem } from "./performance/playNextRows";
+import { usePlayNextLibrary } from "../hooks/usePlayNextLibrary";
+import { usePlayNextOtherBands } from "../hooks/usePlayNextOtherBands";
+import type { PlayNextCopyState } from "./performance/PlayNextSheetBody";
+import { playNextOp, type PlayNextCandidate } from "../utils/playNext";
+import type { SyncItemPosition } from "../services/performanceSessionService";
 import { isSongTarget, performanceTargetKey, type PerformanceTarget } from "../hooks/performanceTarget";
 
 // Error Boundary to prevent PDF viewer crashes from taking down the entire app
@@ -410,10 +417,34 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     }
   };
 
-  // Handle sync index updates from viewers
-  const handleSyncIndexChange = useCallback((index: number) => {
-    setCurrentIndex(index);
-  }, [setCurrentIndex]);
+  // Viewers follow the host by item key when its client sends one (Play next
+  // changes the host's items); a newer setlist version makes them re-read it
+  // first (docs/specs/perform-play-next.md §1 #9). Otherwise by index.
+  /** An item to move to once the items include it: a Play next pick, or a key the host synced. */
+  const pendingKeyRef = useRef<{ key: string; sync: boolean } | null>(null);
+  const syncFollowRef = useLatest({ items: setlistItems, updatedAt: setlist?.updated_at ?? null, refreshSetlist: perf.refreshSetlist });
+  const lastSyncedVersionRef = useRef<string | null>(null);
+  const handleSyncIndexChange = useCallback(
+    (index: number, position?: SyncItemPosition) => {
+      const { items, updatedAt, refreshSetlist } = syncFollowRef.current;
+      const version = position?.itemsUpdatedAt ?? null;
+      if (version && version !== lastSyncedVersionRef.current) {
+        lastSyncedVersionRef.current = version;
+        if (version !== updatedAt) void refreshSetlist();
+      }
+      const key = position?.itemKey ?? null;
+      const byKey = key ? items.findIndex((item) => getSetlistItemKey(item) === key) : -1;
+      if (byKey >= 0) {
+        pendingKeyRef.current = null;
+        setCurrentIndex(byKey);
+        return;
+      }
+      // Not in our copy yet: follow the index now, the key once the re-read lands.
+      pendingKeyRef.current = key ? { key, sync: false } : null;
+      setCurrentIndex(index);
+    },
+    [setCurrentIndex, syncFollowRef]
+  );
 
   // Handle sync playback updates from host (for viewers)
   const handleSyncPlaybackChange = useCallback((timeMs: number, isPlaying: boolean) => {
@@ -449,6 +480,69 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     onPlaybackChange: handleSyncPlaybackChange,
     enabled: capabilities.canSync,
   });
+
+  /** Host: sync an index with its item key and the setlist version (Play next, §1 #9). */
+  const syncAt = useCallback(
+    (index: number, items: SetlistItem[] = setlistItems) => {
+      const item = items[index];
+      void syncSongIndex(index, {
+        itemKey: item ? getSetlistItemKey(item) : null,
+        itemsUpdatedAt: setlist?.updated_at ?? null,
+      });
+    },
+    [syncSongIndex, setlistItems, setlist?.updated_at]
+  );
+
+  // Play next (docs/specs/perform-play-next.md): the sheet, its mode, free order.
+  const [playNextMode, setPlayNextMode] = useState<"queue" | "advance" | "encore" | null>(null);
+  const [freeOrder, setFreeOrder] = useState(false);
+  const canPlayNext = capabilities.canPlayNext && !isSong && syncRole !== "viewer" && !isReorderMode;
+  const playNextDataEnabled = capabilities.canPlayNext && !isSong && perf.status === "ready";
+  const playNextLibrary = usePlayNextLibrary(setlist?.band_id, playNextDataEnabled);
+  const playNextOtherBands = usePlayNextOtherBands(
+    setlist?.band_id,
+    playNextDataEnabled,
+    playNextLibrary.status === "ready" ? playNextLibrary.songs : null
+  );
+  // Another band's song being copied (or whose copy failed) from the open sheet.
+  const [playNextCopy, setPlayNextCopy] = useState<PlayNextCopyState | null>(null);
+  const closePlayNext = useCallback(() => {
+    setPlayNextMode(null);
+    setPlayNextCopy(null);
+  }, []);
+  // A viewer, an offline device or reorder mode can't pick: close an open sheet.
+  useEffect(() => {
+    if (canPlayNext) return;
+    setPlayNextMode(null);
+    setPlayNextCopy(null);
+  }, [canPlayNext]);
+
+  // Move to a pending item once the items include it (a pick applied, or the
+  // re-read a synced key needed).
+  useEffect(() => {
+    const pending = pendingKeyRef.current;
+    if (!pending) return;
+    const index = setlistItems.findIndex((item) => getSetlistItemKey(item) === pending.key);
+    if (index < 0) return;
+    pendingKeyRef.current = null;
+    setCurrentIndex(index);
+    if (pending.sync && syncRole === "host") syncAt(index, setlistItems);
+  }, [setlistItems, setCurrentIndex, syncRole, syncAt]);
+
+  // Host: once a pick is saved (new setlist version), tell the viewers where we are.
+  const syncedVersionRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (syncRole !== "host" || !setlist?.updated_at) return;
+    if (syncedVersionRef.current === null) {
+      syncedVersionRef.current = setlist.updated_at;
+      return;
+    }
+    if (syncedVersionRef.current === setlist.updated_at) return;
+    syncedVersionRef.current = setlist.updated_at;
+    syncAt(currentIndex);
+    // currentIndex / syncAt: read at that moment only, not a reason to sync again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncRole, setlist?.updated_at]);
 
   // Local backing tracks hook
   const {
@@ -544,6 +638,7 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
   useEffect(() => {
     if (perf.status !== "ready" || positionRestoredRef.current || !targetKey) return;
     positionRestoredRef.current = true;
+    if (userId && !isSong) setFreeOrder(readPerformPosition(userId, targetKey)?.freeOrder === true);
     const startSongId = startSongIdRef.current;
     if (startSongId) {
       startSongIdRef.current = null;
@@ -568,13 +663,13 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     setCurrentIndex(index);
     setContentView(saved.contentView);
     pendingRestoredPdfRef.current = saved.selectedSheetMusicId ? { index, sheetMusicId: saved.selectedSheetMusicId } : null;
-  }, [perf.status, perf.items, targetKey, userId, setCurrentIndex, setSearchParams]);
+  }, [perf.status, perf.items, targetKey, userId, isSong, setCurrentIndex, setSearchParams]);
 
   // A2: save it on every change, for every source (after the restore ran).
   useEffect(() => {
     if (perf.status !== "ready" || !positionRestoredRef.current || !userId || !targetKey) return;
-    writePerformPosition(userId, targetKey, { currentIndex, contentView, selectedSheetMusicId });
-  }, [perf.status, userId, targetKey, currentIndex, contentView, selectedSheetMusicId]);
+    writePerformPosition(userId, targetKey, { currentIndex, contentView, selectedSheetMusicId, ...(freeOrder ? { freeOrder } : {}) });
+  }, [perf.status, userId, targetKey, currentIndex, contentView, selectedSheetMusicId, freeOrder]);
 
   // A failed load bounces back to the list, as before, except with no
   // offline copy and no connection: that renders "Not available offline"
@@ -589,6 +684,14 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
 
   // Keyboard navigation: the listener stays registered and always runs the latest handler.
   const keyDownRef = useLatest((e: KeyboardEvent) => {
+    // The Play next sheet handles its own keys.
+    if (playNextMode !== null) return;
+    if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!canPlayNext) return;
+      e.preventDefault();
+      setPlayNextMode("queue");
+      return;
+    }
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
       e.preventDefault();
       handleNextNav();
@@ -889,7 +992,18 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
       setCurrentIndex(newIndex);
       // Sync to other devices if hosting
       if (syncRole === "host") {
-        syncSongIndex(newIndex);
+        syncAt(newIndex);
+      }
+    }
+  };
+
+  const advanceToNext = () => {
+    if (currentIndex < setlistItems.length - 1) {
+      const newIndex = currentIndex + 1;
+      setCurrentIndex(newIndex);
+      // Sync to other devices if hosting
+      if (syncRole === "host") {
+        syncAt(newIndex);
       }
     }
   };
@@ -897,15 +1011,17 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
   const handleNextSong = () => {
     // Viewers can't control navigation
     if (syncRole === "viewer") return;
-
-    if (currentIndex < setlistItems.length - 1) {
-      const newIndex = currentIndex + 1;
-      setCurrentIndex(newIndex);
-      // Sync to other devices if hosting
-      if (syncRole === "host") {
-        syncSongIndex(newIndex);
-      }
+    // Play next: the end of the setlist asks for an encore; free order asks
+    // for the next song at the end of every one.
+    if (canPlayNext && currentIndex >= setlistItems.length - 1) {
+      setPlayNextMode("encore");
+      return;
     }
+    if (canPlayNext && freeOrder) {
+      setPlayNextMode("advance");
+      return;
+    }
+    advanceToNext();
   };
 
   // Navigation wrappers: in sheet music mode, navigate PDF pages first, then songs
@@ -937,8 +1053,69 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
     setShowSongList(false);
     // Sync to other devices if hosting
     if (syncRole === "host") {
-      syncSongIndex(index);
+      syncAt(index);
     }
+  };
+
+  // The setlist's next item, pinned first when free order asks at the end of a song.
+  const playNextContinueItem = (): PlayNextContinueItem | null => {
+    if (playNextMode !== "advance") return null;
+    const info = getNextItemInfo();
+    if (!info || info.type === "end") return null;
+    const next = setlistItems[currentIndex + 1];
+    return { type: info.type, label: info.label, songId: isSongItem(next) ? next.song_id : undefined };
+  };
+
+  const handlePlayNextContinue = () => {
+    setPlayNextMode(null);
+    advanceToNext();
+  };
+
+  const handlePlayNextSong = (candidate: PlayNextCandidate<Song>) => {
+    const advance = playNextMode !== "queue";
+    setPlayNextMode(null);
+    setPlayNextCopy(null);
+    const op = playNextOp(setlistItems, currentIndex, candidate.song.id);
+    if (!op) {
+      // Already next (or in the current medley): just go there when asked to.
+      const index =
+        candidate.index ?? setlistItems.findIndex((item) => isSongItem(item) && item.song_id === candidate.song.id);
+      if (advance && index > currentIndex) {
+        setCurrentIndex(index);
+        if (syncRole === "host") syncAt(index);
+      }
+      return;
+    }
+    if (op.type === "jump") {
+      setCurrentIndex(op.index);
+      if (syncRole === "host") syncAt(op.index);
+      return;
+    }
+    if (advance) pendingKeyRef.current = { key: op.songId, sync: true };
+    perf.playNext(op, op.type === "insert" ? candidate.song : undefined);
+  };
+
+  // After the copy's await: the sheet may have closed, the song may have moved on.
+  const playNextAfterCopyRef = useLatest({ open: playNextMode !== null, pick: handlePlayNextSong });
+
+  // Phase 2: another band's song is copied into this band first (AC12); the
+  // sheet stays open meanwhile and a failure shows on the row with Retry (AC13).
+  const handlePlayNextOtherSong = async (candidate: PlayNextCandidate<SongMatchRow>) => {
+    if (playNextCopy?.status === "copying") return;
+    const sourceId = candidate.song.id;
+    setPlayNextCopy({ songId: sourceId, status: "copying" });
+    let song: Song;
+    try {
+      song = await perf.copyFromOtherBand(sourceId, playNextLibrary.songs);
+    } catch (error) {
+      console.warn("Play next: song not copied from the other band:", error);
+      setPlayNextCopy((copy) => (copy?.songId === sourceId ? { songId: sourceId, status: "failed" } : copy));
+      return;
+    }
+    playNextLibrary.add(song);
+    // Closed while copying: the copy stays in the library, the setlist is left alone.
+    if (!playNextAfterCopyRef.current.open) return;
+    playNextAfterCopyRef.current.pick({ song });
   };
 
   const toggleFullscreen = () => {
@@ -1321,6 +1498,24 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                   )}
                 </FontSizeButtonWrapper>
               )}
+              {perf.playNextStatus === "failed" && !isSong && (
+                <PlayNextNotSaved type="button" onClick={perf.retryPlayNext} data-testid="play-next-not-saved">
+                  <i className="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                  <span>{t("performance.playNext.notSaved")}</span>
+                  <strong>{t("common.retry")}</strong>
+                </PlayNextNotSaved>
+              )}
+              {canPlayNext && (
+                <IconButton
+                  onClick={() => setPlayNextMode("queue")}
+                  title={t("performance.playNext.buttonShortcut")}
+                  aria-label={t("performance.playNext.title")}
+                  $active={playNextMode !== null}
+                  data-testid="play-next-button"
+                >
+                  <i className="bi bi-plus-circle"></i>
+                </IconButton>
+              )}
               {capabilities.canReorder && (
                 <IconButton
                   onClick={toggleReorderMode}
@@ -1364,6 +1559,24 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
               {isReorderMode ? t("performance.reorderSongs") : t("performance.setlist")}
               {isReorderMode && (
                 <SidebarHint>{t("performance.dragToReorder")}</SidebarHint>
+              )}
+              {canPlayNext && (
+                <FreeOrderToggle
+                  type="button"
+                  role="switch"
+                  aria-checked={freeOrder}
+                  $on={freeOrder}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFreeOrder((on) => !on);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  data-testid="free-order-toggle"
+                >
+                  <span aria-hidden="true"></span>
+                  {t("performance.playNext.freeOrder")}
+                  <FreeOrderHint>{t("performance.playNext.freeOrderHint")}</FreeOrderHint>
+                </FreeOrderToggle>
               )}
             </SidebarHeader>
             <SongListItems ref={songListRef}>
@@ -1766,8 +1979,20 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
 
           {/* Up Next Indicator - hidden in sheet music mode to maximize PDF space */}
           {nextItemInfo && !isSong && !(contentView === "sheetMusic" && sheetMusicList.length > 0) && (
-            <UpNextBar $type={nextItemInfo.type}>
-              <UpNextLabel>{t("setlists.items.upNext")}:</UpNextLabel>
+            <UpNextBar
+              $type={nextItemInfo.type}
+              as={canPlayNext ? "button" : undefined}
+              type={canPlayNext ? "button" : undefined}
+              $clickable={canPlayNext}
+              onClick={canPlayNext ? () => setPlayNextMode(nextItemInfo.type === "end" ? "encore" : "queue") : undefined}
+              data-testid="up-next-bar"
+            >
+              <UpNextLabel>
+                {canPlayNext && freeOrder && nextItemInfo.type !== "end"
+                  ? t("performance.playNext.youPick")
+                  : t("setlists.items.upNext")}
+                :
+              </UpNextLabel>
               <UpNextContent>
                 {nextItemInfo.type === "song" && <i className="bi bi-music-note-beamed"></i>}
                 {nextItemInfo.type === "break" && <i className="bi bi-pause-circle"></i>}
@@ -1776,6 +2001,12 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
                 {nextItemInfo.type === "end" && <i className="bi bi-flag-fill"></i>}
                 <UpNextText>{nextItemInfo.label}</UpNextText>
               </UpNextContent>
+              {canPlayNext && (
+                <UpNextAction>
+                  <i className="bi bi-plus-circle" aria-hidden="true"></i>
+                  {nextItemInfo.type === "end" ? t("performance.playNext.encore") : t("performance.playNext.title")}
+                </UpNextAction>
+              )}
             </UpNextBar>
           )}
         </SongDisplay>
@@ -1805,10 +2036,23 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
 
         <NavButton
           onClick={handleNextNav}
-          disabled={syncRole === "viewer" || (currentIndex === setlistItems.length - 1 && pdfCurrentPage >= (pdfNumPages || 1))}
+          disabled={
+            syncRole === "viewer" ||
+            (!canPlayNext && currentIndex === setlistItems.length - 1 && pdfCurrentPage >= (pdfNumPages || 1))
+          }
+          data-testid="perform-next"
         >
-          <span>{t("performance.next")}</span>
-          <i className="bi bi-chevron-right"></i>
+          {canPlayNext && currentIndex === setlistItems.length - 1 && pdfCurrentPage >= (pdfNumPages || 1) ? (
+            <>
+              <span>{t("performance.playNext.encore")}</span>
+              <i className="bi bi-plus-circle"></i>
+            </>
+          ) : (
+            <>
+              <span>{t("performance.next")}</span>
+              <i className="bi bi-chevron-right"></i>
+            </>
+          )}
         </NavButton>
       </BottomNav>
       )}
@@ -1824,6 +2068,27 @@ export const PerformanceView: FC<{ target: PerformanceTarget | undefined }> = ({
             : t("performance.lyrics", "Lyrics")}
         </MobileToggleLabel>
       </MobileToggleButton>
+
+      {playNextMode !== null && canPlayNext && (
+        <PlayNextSheet
+          mode={playNextMode}
+          items={setlistItems}
+          currentIndex={currentIndex}
+          songsById={perf.songsById}
+          library={playNextLibrary.songs}
+          libraryStatus={playNextLibrary.status}
+          onRetryLibrary={playNextLibrary.retry}
+          sheetMusicSummary={playNextLibrary.sheetMusic}
+          sheetMusicBySongId={perf.sheetMusicBySongId}
+          continueItem={playNextContinueItem()}
+          onPickContinue={handlePlayNextContinue}
+          onPickSong={handlePlayNextSong}
+          otherBands={playNextOtherBands}
+          onPickOtherSong={handlePlayNextOtherSong}
+          copy={playNextCopy}
+          onClose={closePlayNext}
+        />
+      )}
 
       {/* Add PDF Modal */}
       {showAddPdfModal && capabilities.canUpload && currentSong && setlist && (
@@ -3365,7 +3630,12 @@ const SpecialItemDurationLarge = styled.div`
 `;
 
 // Up Next indicator
-const UpNextBar = styled.div<{ $type: string }>`
+const UpNextBar = styled.div<{ $type: string; $clickable?: boolean }>`
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: ${(props) => (props.$clickable ? "pointer" : "default")};
   display: flex;
   align-items: center;
   gap: ${theme.space[4]};
@@ -3420,3 +3690,85 @@ const UpNextText = styled.span`
 `;
 
 export default SetlistPerformanceView;
+
+// Play next (docs/specs/perform-play-next.md §3.5)
+const UpNextAction = styled.span`
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  color: ${theme.colors.brand.primary};
+  font-size: ${theme.fontSizes.bodySm};
+  font-weight: ${theme.fontWeights.semibold};
+  white-space: nowrap;
+`;
+
+const PlayNextNotSaved = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.space[2]};
+  height: 40px;
+  padding: 0 ${theme.space[3]};
+  border-radius: ${theme.radius.base};
+  border: 1px solid ${theme.colors.semantic.warning};
+  background: transparent;
+  color: ${theme.colors.semantic.warning};
+  font-size: ${theme.fontSizes.bodySm};
+  cursor: pointer;
+  white-space: nowrap;
+
+  @media (max-width: ${theme.breakpoints.mdDown}) {
+    span {
+      display: none;
+    }
+  }
+`;
+
+const FreeOrderToggle = styled.button<{ $on: boolean }>`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${theme.space[2]};
+  width: 100%;
+  margin-top: ${theme.space[3]};
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: ${theme.fontSizes.bodySm};
+  font-weight: ${theme.fontWeights.medium};
+  text-align: left;
+  cursor: pointer;
+
+  > span {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: ${(props) => (props.$on ? theme.colors.brand.primary : "var(--color-bg-elevated)")};
+    border: 1px solid ${(props) => (props.$on ? theme.colors.brand.primary : "var(--color-border)")};
+    transition: background ${theme.transitions.fast} ease;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: ${(props) => (props.$on ? "18px" : "2px")};
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: white;
+      transition: left ${theme.transitions.fast} ease;
+    }
+  }
+
+`;
+
+const FreeOrderHint = styled.small`
+  flex-basis: 100%;
+  font-size: ${theme.fontSizes.bodyXs};
+  font-weight: ${theme.fontWeights.regular};
+  color: var(--color-text-secondary);
+`;

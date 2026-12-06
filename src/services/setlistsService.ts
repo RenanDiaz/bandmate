@@ -32,12 +32,26 @@ export interface SetlistMedleyRef {
 }
 
 /** A song item in the setlist */
+/**
+ * A song added on stage with Play next (docs/specs/perform-play-next.md §1 #3):
+ * `encore` when picked at the end of the setlist (or after an encore), `added`
+ * mid-show (a request). Songs that were already in the setlist and only moved
+ * carry none.
+ */
+export interface SetlistLiveMark {
+  kind: "encore" | "added";
+  /** ISO, client clock; display only. */
+  added_at: string;
+}
+
 export interface SetlistSongItem extends SetlistItemBase {
   type: "song";
   song_id: string;
   notes?: string;
   /** Present when the song belongs to a medley (two or more consecutive songs). */
   medley?: SetlistMedleyRef;
+  /** Present when the song was added during a performance (Play next). */
+  live?: SetlistLiveMark;
 }
 
 /** A break/pause item (e.g., intermission, 15 min break) */
@@ -148,6 +162,12 @@ export function normalizeSetlistItem(
     if (!isSongItem(typed) && !typed.id) {
       return { ...typed, id: generateSetlistItemId() };
     }
+    // A malformed live mark is dropped rather than shown as a badge.
+    if (isSongItem(typed) && typed.live !== undefined && !isLiveMark(typed.live)) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { live, ...rest } = typed;
+      return rest;
+    }
     return typed;
   }
   // Legacy song item without type
@@ -157,6 +177,12 @@ export function normalizeSetlistItem(
     position: item.position,
     notes: (item as LegacySetlistSong).notes,
   };
+}
+
+function isLiveMark(value: unknown): value is SetlistLiveMark {
+  if (!value || typeof value !== "object") return false;
+  const mark = value as Partial<SetlistLiveMark>;
+  return (mark.kind === "encore" || mark.kind === "added") && typeof mark.added_at === "string";
 }
 
 /**
@@ -436,11 +462,13 @@ export async function duplicateSetlist(
   options: { description?: string } = {}
 ): Promise<Setlist> {
   const source = await getSetlist(sourceId);
-  const items = source.songs.map((item, position) =>
-    isSongItem(item)
-      ? { ...item, position }
-      : { ...item, id: generateSetlistItemId(), position }
-  );
+  // A copy is a new plan: songs added on stage stay, as planned songs (no live mark).
+  const items = source.songs.map((item, position) => {
+    if (!isSongItem(item)) return { ...item, id: generateSetlistItemId(), position };
+    const planned: SetlistSongItem = { ...item, position };
+    delete planned.live;
+    return planned;
+  });
   return createSetlist({
     band_id: source.band_id,
     name,
@@ -538,6 +566,48 @@ export async function updateSetlist(setlistId: string, updates: UpdateSetlistInp
 
   if (error) throw error;
   return normalizeSetlist(data);
+}
+
+/** `updateSetlistItemsIfUnchanged` found the setlist changed since it was read. */
+export class SetlistConflictError extends Error {
+  readonly name = "SetlistConflictError";
+
+  constructor() {
+    super("The setlist changed since it was read");
+  }
+}
+
+/**
+ * Save a setlist's items only if nobody changed it since `setlist.updated_at`
+ * was read (docs/specs/perform-play-next.md §1 #7): the update is filtered by
+ * id **and** `updated_at`, so two devices adding a song on stage can't
+ * silently overwrite each other (the JSONB array is written whole). Zero rows
+ * → `SetlistConflictError` (re-read and re-apply). Reads the user from the
+ * stored session, never the auth server (weak signal on stage), and takes the
+ * band from the caller, so it is one round-trip after the role check.
+ */
+export async function updateSetlistItemsIfUnchanged(
+  setlist: Pick<Setlist, "id" | "band_id" | "updated_at">,
+  items: SetlistItem[]
+): Promise<Setlist> {
+  const user = await getSessionUser();
+  if (!user) throw new Error("User not authenticated");
+  if (!(await canUserEditContent(setlist.band_id))) throw new PermissionError("setlists.update");
+
+  const { data, error } = await supabase
+    .from("setlists")
+    .update({ songs: normalizeMedleys(items), updated_at: new Date().toISOString() })
+    .eq("id", setlist.id)
+    .eq("updated_at", setlist.updated_at)
+    .select();
+
+  if (error) {
+    if ((error as { code?: string }).code === "42501") throw new PermissionError("setlists.update");
+    throw error;
+  }
+  const saved = (data ?? []) as Setlist[];
+  if (saved.length === 0) throw new SetlistConflictError();
+  return normalizeSetlist(saved[0]);
 }
 
 /**

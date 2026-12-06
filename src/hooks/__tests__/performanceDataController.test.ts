@@ -213,6 +213,7 @@ describe("performanceCapabilities (§8.3)", () => {
       canUpload: edit,
       canEditNotes: edit,
       canSync: sync,
+      canPlayNext: edit,
     });
   });
 
@@ -229,6 +230,7 @@ describe("performanceCapabilities (§8.3)", () => {
       canUpload: upload,
       canEditNotes: false,
       canSync: false,
+      canPlayNext: false,
     });
   });
 });

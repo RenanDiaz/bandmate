@@ -32,6 +32,12 @@ export interface PerformPosition {
   currentIndex: number;
   contentView: "chords" | "lyrics" | "sheetMusic";
   selectedSheetMusicId: string | null;
+  /**
+   * Play next's free order switch (docs/specs/perform-play-next.md §1 #4):
+   * Next at the end of a song asks for the next one. Per device, user and
+   * setlist; absent = off.
+   */
+  freeOrder?: boolean;
   /** ISO */
   savedAt: string;
 }
@@ -53,6 +59,7 @@ function parsePosition(raw: string | null): PerformPosition | null {
       currentIndex: value.currentIndex,
       contentView: value.contentView as PerformPosition["contentView"],
       selectedSheetMusicId: value.selectedSheetMusicId ?? null,
+      ...(value.freeOrder === true ? { freeOrder: true } : {}),
       savedAt: value.savedAt,
     };
   } catch {

@@ -15,6 +15,13 @@ export interface PerformanceSession {
   current_time_ms: number;
   is_playing: boolean;
   playback_updated_at: string | null;
+  /**
+   * Play next (docs/specs/perform-play-next.md §1 #9): the key of the item the
+   * host is on, and the setlist's updated_at as the host has it. Absent on
+   * rows written by older clients or before the migration.
+   */
+  current_item_key?: string | null;
+  items_updated_at?: string | null;
   // Populated via join or separate query
   host_display_name?: string;
 }
@@ -85,22 +92,45 @@ export async function getActiveSessionForBand(
   return data;
 }
 
+/** Where the host is, by item (Play next): sent next to the index. */
+export interface SyncItemPosition {
+  itemKey: string | null;
+  itemsUpdatedAt: string | null;
+}
+
 /**
- * Update the current song index (host only)
+ * PostgREST's "column not found" (PGRST204): the Play next migration is not
+ * applied yet. Sync then keeps writing the index alone for this page's life.
+ */
+let itemColumnsMissing = false;
+
+/**
+ * Update the current song index (host only), with the item position when
+ * given. If the database lacks the item columns, retries with the index alone.
  */
 export async function updateSongIndex(
   sessionId: string,
-  songIndex: number
+  songIndex: number,
+  position?: SyncItemPosition
 ): Promise<void> {
-  const { error } = await supabase
-    .from("performance_sessions")
-    .update({
-      current_song_index: songIndex,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", sessionId);
-
+  const base = { current_song_index: songIndex, updated_at: new Date().toISOString() };
+  if (position && !itemColumnsMissing) {
+    const { error } = await supabase
+      .from("performance_sessions")
+      .update({ ...base, current_item_key: position.itemKey, items_updated_at: position.itemsUpdatedAt })
+      .eq("id", sessionId);
+    if (!error) return;
+    if ((error as { code?: string }).code !== "PGRST204") throw error;
+    itemColumnsMissing = true;
+    console.warn("performance_sessions has no item columns yet; syncing the index only.");
+  }
+  const { error } = await supabase.from("performance_sessions").update(base).eq("id", sessionId);
   if (error) throw error;
+}
+
+/** Tests only: forget a missing-column fallback. */
+export function __resetSyncColumnsForTests(): void {
+  itemColumnsMissing = false;
 }
 
 /**

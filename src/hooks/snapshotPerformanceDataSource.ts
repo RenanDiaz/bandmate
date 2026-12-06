@@ -283,6 +283,22 @@ function openSnapshotSession(setlistId: string, deps: SnapshotSourceDeps): Perfo
       await patchSnapshotSetlist(setlistId, setlist);
     },
 
+    /**
+     * Play next: emit the saved setlist, patch the offline copy, then refresh
+     * its rows in the background so a song added from the library gets its
+     * rows (never its PDFs) into the snapshot.
+     */
+    async commitSetlist(saved) {
+      if (!rows || closed) return;
+      emit(shareRows(rows, { ...rows, setlist: saved }));
+      await patchSnapshotSetlist(setlistId, saved);
+      void session.refresh().catch(() => undefined);
+    },
+
+    async refreshSetlist() {
+      await session.refresh();
+    },
+
     close() {
       closed = true;
       listeners.clear();

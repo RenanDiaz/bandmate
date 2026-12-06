@@ -105,6 +105,19 @@ export interface PerformanceSession {
   savePreference(sm: SheetMusic): Promise<void>;
   /** Saves a new item order; on success patches the rows and emits. Rejects on failure. */
   saveOrder(items: SetlistItem[]): Promise<void>;
+  /**
+   * Play next (docs/specs/perform-play-next.md §3.4): a setlist the
+   * PlayNextController saved. Emits it (snapshot: also patches the offline
+   * copy and refreshes its rows in the background, so a new song's rows land
+   * there). The controller's overlay supplies songs the rows lack meanwhile.
+   */
+  commitSetlist(saved: Setlist): Promise<void>;
+  /**
+   * Re-reads the setlist row (and any song it now references that the rows
+   * lack) and emits when its `updated_at` changed: a sync viewer after the
+   * host picked a song. Snapshot: the background row refresh. Rejects on failure.
+   */
+  refreshSetlist(): Promise<void>;
   close(): void;
 }
 
@@ -122,6 +135,8 @@ export function wrongTargetSession(): PerformanceSession {
     resolvePdfUrl: reject,
     savePreference: reject,
     saveOrder: reject,
+    commitSetlist: async () => undefined,
+    refreshSetlist: async () => undefined,
     close: () => undefined,
   };
 }
@@ -290,11 +305,37 @@ function openNetworkSession(setlistId: string): PerformanceSession {
 
     async saveOrder(items) {
       if (!rows) return;
-      await updateSetlist(rows.setlist.id, { songs: items });
+      const saved = await updateSetlist(rows.setlist.id, { songs: items });
       if (!rows) return;
       // Keep the items as the view sent them (client ids included), exactly as
-      // the view did before this moved here.
-      emit({ ...rows, setlist: { ...rows.setlist, songs: items } });
+      // the view did before this moved here; the saved updated_at, so a later
+      // conditional write (Play next) doesn't start with a conflict.
+      emit({ ...rows, setlist: { ...rows.setlist, songs: items, updated_at: saved?.updated_at ?? rows.setlist.updated_at } });
+    },
+
+    async commitSetlist(saved) {
+      if (!rows || closed) return;
+      emit({ ...rows, setlist: saved });
+    },
+
+    async refreshSetlist() {
+      if (!rows || closed) return;
+      const fresh = await getSetlist(setlistId);
+      if (!rows || closed || fresh.updated_at === rows.setlist.updated_at) return;
+      let { songsById, sheetMusicBySongId } = rows;
+      const missing = referencedSongIds(fresh).filter((id) => !(id in songsById));
+      if (missing.length > 0) {
+        const songs = await getSongsByIds(missing);
+        songsById = { ...songsById };
+        for (const song of songs) songsById[song.id] = song;
+        try {
+          sheetMusicBySongId = { ...sheetMusicBySongId, ...(await getSheetMusicForSongs(missing)) };
+        } catch (error) {
+          console.error("Failed to load sheet music list:", error);
+        }
+      }
+      if (!rows || closed) return;
+      emit({ ...rows, setlist: fresh, songsById, sheetMusicBySongId });
     },
 
     close() {

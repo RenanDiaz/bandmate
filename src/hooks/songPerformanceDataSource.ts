@@ -141,6 +141,10 @@ function openSongSession(songId: string, deps: SongSourceDeps): PerformanceSessi
       throw new Error("song target has no order");
     },
 
+    // No setlist row: Play next is off for a song target.
+    commitSetlist: async () => undefined,
+    refreshSetlist: async () => undefined,
+
     close() {
       closed = true;
       listeners.clear();

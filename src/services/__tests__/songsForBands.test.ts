@@ -25,7 +25,7 @@ vi.mock("../../lib/supabaseClient", () => {
     }
     return builder;
   }
-  const auth = { getUser: async () => ({ data: { user: state.user } }) };
+  const auth = { getSession: async () => ({ data: { session: state.user ? { user: state.user } : null } }) };
   return { supabase: { from, auth } };
 });
 

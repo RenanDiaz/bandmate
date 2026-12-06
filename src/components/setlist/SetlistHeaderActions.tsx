@@ -26,6 +26,9 @@ export interface SetlistHeaderActionsProps {
   onExport: () => void;
   onYouTube: () => void;
   onPropose: () => void;
+  /** Songs Play next added on stage (perform-play-next AC15): editors get "Remove songs added live". */
+  liveAddedCount?: number;
+  onRemoveLiveAdded?: () => void;
 }
 
 export const SetlistHeaderActions: FC<SetlistHeaderActionsProps> = ({
@@ -41,6 +44,8 @@ export const SetlistHeaderActions: FC<SetlistHeaderActionsProps> = ({
   onExport,
   onYouTube,
   onPropose,
+  liveAddedCount = 0,
+  onRemoveLiveAdded,
 }) => {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -89,6 +94,11 @@ export const SetlistHeaderActions: FC<SetlistHeaderActionsProps> = ({
               <DropdownItem onClick={onRename}>
                 <i className="bi bi-pencil me-2" /> {t("setlists.renameSetlist")}
               </DropdownItem>
+              {liveAddedCount > 0 && onRemoveLiveAdded && (
+                <DropdownItem onClick={onRemoveLiveAdded} data-testid="remove-live-added">
+                  <i className="bi bi-eraser me-2" /> {t("setlists.liveMark.removeAll", { count: liveAddedCount })}
+                </DropdownItem>
+              )}
               <DropdownItem divider />
             </>
           )}

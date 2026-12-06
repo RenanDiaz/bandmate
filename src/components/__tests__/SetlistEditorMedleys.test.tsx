@@ -186,3 +186,25 @@ describe("SetlistEditor medleys", () => {
     expect(medleyOf(await savedSongs())).toEqual(["a", "e@-", "c@-"]);
   });
 });
+
+describe("SetlistEditor: songs added on stage (perform-play-next AC14–AC15)", () => {
+  it("badges a song added live; Keep as planned clears its mark on save", async () => {
+    const live = { kind: "added" as const, added_at: "2026-12-06T22:00:00Z" };
+    renderEditor(setlistWith([plain("a", 0), { ...plain("b", 1), live } as SetlistItem]));
+    await screen.findByText("Bravo");
+    expect(screen.getByTestId("live-mark-badge").textContent).toContain("Added live");
+    const menu = openRowMenu("More actions for Bravo");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Keep as planned" }));
+    expect(screen.queryByTestId("live-mark-badge")).toBeNull();
+    const saved = await savedSongs();
+    expect(saved[1]).not.toHaveProperty("live");
+    expect(saved.map((item) => (item.type === "song" ? item.song_id : item.type))).toEqual(["a", "b"]);
+  });
+
+  it("no Keep as planned on a planned song", async () => {
+    renderEditor(setlistWith([plain("a", 0), plain("b", 1)]));
+    await screen.findByText("Bravo");
+    const menu = openRowMenu("More actions for Bravo");
+    expect(within(menu).queryByRole("menuitem", { name: "Keep as planned" })).toBeNull();
+  });
+});

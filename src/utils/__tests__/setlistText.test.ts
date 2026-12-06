@@ -388,3 +388,24 @@ describe("parseStoredExportOptions", () => {
     expect(options).toEqual({ ...SETLIST_TEXT_DEFAULTS.message, duration: true });
   });
 });
+
+describe("formatSetlistText: songs added on stage (perform-play-next AC14)", () => {
+  const live: SetlistItem[] = [
+    songItem("s1", 0),
+    { type: "song", song_id: "s2", position: 1, live: { kind: "added", added_at: "2026-12-06T22:00:00Z" } },
+    { type: "song", song_id: "s3", position: 2, live: { kind: "encore", added_at: "2026-12-06T23:00:00Z" } },
+  ];
+
+  it("suffixes the title in every layout", () => {
+    for (const layout of ["stage", "technical", "message"] as const) {
+      const text = format({ layout }, { items: live });
+      expect(text).toContain("Karma (added live)");
+      expect(text).toContain("Al Vacío (encore)");
+      expect(text).not.toMatch(/La Furia \((encore|added)/);
+    }
+  });
+
+  it("in Spanish", () => {
+    expect(format({ layout: "stage" }, { items: live }, spanish())).toContain("Karma (agregada en vivo)");
+  });
+});

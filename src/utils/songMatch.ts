@@ -80,3 +80,71 @@ export function findDuplicateSong<T extends MatchableSong>(
 ): T | null {
   return findSongMatches(title, artist, songs, { limit: songs.length }).find((m) => m.artistAgrees !== false)?.song ?? null;
 }
+
+interface PreparedSong<T> {
+  song: T;
+  /** Normalized title without spaces (what `diceSimilarity` compares). */
+  compact: string;
+  bigrams: Map<string, number>;
+  artist: string | null | undefined;
+}
+
+function bigramsOf(compact: string): Map<string, number> {
+  const bigrams = new Map<string, number>();
+  for (let i = 0; i < compact.length - 1; i += 1) {
+    const pair = compact.slice(i, i + 2);
+    bigrams.set(pair, (bigrams.get(pair) ?? 0) + 1);
+  }
+  return bigrams;
+}
+
+/** `diceSimilarity` on prepared titles: the multiset overlap of their bigrams. */
+function preparedSimilarity(a: { compact: string; bigrams: Map<string, number> }, b: PreparedSong<unknown>): number {
+  if (a.compact === b.compact) return a.compact.length > 0 ? 1 : 0;
+  if (a.compact.length < 2 || b.compact.length < 2) return 0;
+  const [small, large] = a.bigrams.size <= b.bigrams.size ? [a.bigrams, b.bigrams] : [b.bigrams, a.bigrams];
+  let overlap = 0;
+  for (const [pair, count] of small) overlap += Math.min(count, large.get(pair) ?? 0);
+  return (2 * overlap) / (a.compact.length - 1 + (b.compact.length - 1));
+}
+
+/**
+ * `findDuplicateSong` against a fixed list, prepared once: the same answer,
+ * fast enough to check every song of several bands against a band's library
+ * (Play next's "Other bands", docs/specs/perform-play-next.md AC11). Titles
+ * whose lengths alone rule out the threshold are skipped.
+ */
+export function createDuplicateFinder<T extends MatchableSong>(
+  songs: readonly T[]
+): (title: string, artist: string | null | undefined) => T | null {
+  const prepared: PreparedSong<T>[] = songs.map((song) => {
+    const compact = normalizeForMatch(song.title).replace(/ /g, "");
+    return { song, compact, bigrams: bigramsOf(compact), artist: song.artist };
+  });
+  // Dice ≤ 2·min/(a+b) over bigram counts: below this length ratio it can't reach the threshold.
+  const minRatio = SONG_MATCH_THRESHOLD / (2 - SONG_MATCH_THRESHOLD);
+
+  return (title, artist) => {
+    const compact = normalizeForMatch(title).replace(/ /g, "");
+    if (compact.length < SONG_MATCH_MIN_CHARS) return null;
+    const query = { compact, bigrams: bigramsOf(compact) };
+    const pairs = compact.length - 1;
+    let best: SongMatch<T> | null = null;
+    for (const candidate of prepared) {
+      const otherPairs = candidate.compact.length - 1;
+      if (candidate.compact !== compact && Math.min(pairs, otherPairs) < minRatio * Math.max(pairs, otherPairs)) continue;
+      const titleScore = preparedSimilarity(query, candidate);
+      if (titleScore < SONG_MATCH_THRESHOLD) continue;
+      const artistAgrees = artistAgreement(artist, candidate.artist);
+      if (artistAgrees === false) continue;
+      if (
+        !best ||
+        titleScore > best.titleScore ||
+        (titleScore === best.titleScore && artistRank(artistAgrees) > artistRank(best.artistAgrees))
+      ) {
+        best = { song: candidate.song, titleScore, artistAgrees };
+      }
+    }
+    return best?.song ?? null;
+  };
+}

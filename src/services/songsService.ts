@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
+import { getSessionUser } from "../lib/authSession";
 import { canUserEditContent } from "./bandMembersService";
 import { PermissionError } from "./permissionError";
 import { removeSongFromSetlists } from "./setlistsService";
@@ -225,8 +226,9 @@ export async function createSong(song: CreateSongInput) {
  */
 export async function createSongs(songs: CreateSongInput[]): Promise<Song[]> {
   if (songs.length === 0) return [];
-  const { data: userData } = await supabase.auth.getUser();
-  const user = userData.user;
+  // The stored session, not getUser(): Play next copies a song on stage, where
+  // a round-trip to the auth server can take seconds (RLS still checks the JWT).
+  const user = await getSessionUser();
 
   if (!user) throw new Error("User not authenticated");
 

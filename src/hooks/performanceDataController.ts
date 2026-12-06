@@ -176,6 +176,8 @@ export interface PerformanceCapabilities {
   canUpload: boolean;
   canSync: boolean;
   canEditNotes: boolean;
+  /** Play next (docs/specs/perform-play-next.md §1 #8): a setlist, online, not a guest. */
+  canPlayNext: boolean;
 }
 
 /**
@@ -193,6 +195,8 @@ export function performanceCapabilities({
   target: PerformanceTarget;
 }): PerformanceCapabilities {
   const canEdit = role !== "guest" && isOnline;
-  if (target.kind === "song") return { canReorder: false, canUpload: canEdit, canEditNotes: false, canSync: false };
-  return { canReorder: canEdit, canUpload: canEdit, canEditNotes: canEdit, canSync: isOnline };
+  if (target.kind === "song") {
+    return { canReorder: false, canUpload: canEdit, canEditNotes: false, canSync: false, canPlayNext: false };
+  }
+  return { canReorder: canEdit, canUpload: canEdit, canEditNotes: canEdit, canSync: isOnline, canPlayNext: canEdit };
 }

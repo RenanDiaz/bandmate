@@ -11,6 +11,7 @@ import type { SetlistItem } from "../../services/setlistsService";
 import { getSetlistItemKey, isBreakItem, isSongItem } from "../../services/setlistsService";
 import type { Song } from "../../services/songsService";
 import { groupSetlistItems, medleyDuration, medleyMemberTitles } from "../../utils/setlistGroups";
+import { LiveMarkBadge } from "../setlist/LiveMarkBadge";
 import { MedleyFrame } from "../setlist/MedleyFrame";
 import { BandAvatar } from "../BandAvatar";
 import { OfflineBadge, RemoveOfflineCopy } from "./OfflineDownloadAction";
@@ -161,7 +162,10 @@ const ItemRow: FC<{
       <SongRow data-testid="offline-item-song">
         <Number>{number}</Number>
         <SongInfo>
-          <SongTitle>{song?.title ?? t("offline.detail.unknownSong")}</SongTitle>
+          <SongTitle>
+            {song?.title ?? t("offline.detail.unknownSong")}
+            <LiveMarkBadge mark={item.live} />
+          </SongTitle>
           {song?.artist && <Muted>{song.artist}</Muted>}
         </SongInfo>
         <Muted>

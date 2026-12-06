@@ -203,7 +203,10 @@ const PrintableSetlist: FC = () => {
                     <TableRow key={`song-${item.song_id}`} $hasNotes={!!notes}>
                       <TableCell className="num">{songNumber}</TableCell>
                       <TableCell className="title">
-                        <SongTitle>{song.title}</SongTitle>
+                        <SongTitle>
+                          {song.title}
+                          {item.live && <LiveMark> {t(`setlists.liveMark.${item.live.kind}Suffix`)}</LiveMark>}
+                        </SongTitle>
                         {notes && <SongNotes>{notes}</SongNotes>}
                       </TableCell>
                       <TableCell className="artist">{song.artist || "-"}</TableCell>
@@ -536,6 +539,13 @@ const TableCell = styled.td`
 const SongTitle = styled.div`
   font-weight: 600;
   color: black;
+`;
+
+// Added on stage by Play next: "(encore)" / "(added live)", like the text export.
+const LiveMark = styled.span`
+  font-weight: 400;
+  font-style: italic;
+  color: #444;
 `;
 
 const MedleyMembers = styled.div`
