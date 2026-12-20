@@ -29,7 +29,7 @@ export const AppPreview: FC = () => {
             <Dot $color="#F59E0B" />
             <Dot $color="#10B981" />
           </Dots>
-          <AddressBar>bandmate.space/setlists</AddressBar>
+          <AddressBar>bandmate.party/setlists</AddressBar>
         </TitleBar>
 
         <WindowBody>

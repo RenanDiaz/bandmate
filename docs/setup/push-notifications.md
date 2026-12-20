@@ -26,7 +26,7 @@ It prints two lines (nothing is written to disk):
 - `supabase secrets set VAPID_KEYS='…'` — the key pair (JWK JSON). **Private**:
   only in Edge Function secrets, never in a `VITE_*` variable or the repo.
 - `VITE_VAPID_PUBLIC_KEY=…` — the public key the browser subscribes with. Public
-  by design; it goes into `.env` and the Vercel project (used from PR 1.2).
+  by design; it goes into `.env` and the Cloudflare Workers Builds variables (used from PR 1.2).
 
 Generate them **once**. New keys invalidate every existing subscription (each
 device has to turn notifications on again).
@@ -70,7 +70,8 @@ set PUSH_SECRET=…` with the same value.
 
 ## 4. The app
 
-Set on the Vercel project (and in `.env` locally), then redeploy:
+Set as a build variable of the Cloudflare Worker (Settings → Build → Variables and
+secrets; see [cloudflare-deploy.md](cloudflare-deploy.md)) and in `.env` locally, then redeploy:
 
 | Variable | Value |
 |----------|-------|

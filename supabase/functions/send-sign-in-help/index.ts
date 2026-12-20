@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
     body: JSON.stringify({
-      from: "Bandmate <invitations@bandmate.space>",
+      from: "Bandmate <invitations@bandmate.party>",
       to: [recipient.email],
       subject: email.subject,
       html: email.html,

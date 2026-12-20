@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
     };
 
     const keys = await vapidKeys();
-    const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:hello@bandmate.space";
+    const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:hello@bandmate.party";
     const delivered: string[] = [];
     const gone: string[] = [];
     const failures: string[] = [];

@@ -59,7 +59,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${
   <!-- Footer rule + domain -->
   <rect x="80" y="524" width="120" height="4" rx="2" fill="#8B5CF6"/>
   <text x="80" y="576" font-family="${SANS}" font-weight="500" font-size="26" fill="#71717A">
-    bandmate.space
+    bandmate.party
   </text>
 </svg>`;
 

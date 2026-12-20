@@ -1,0 +1,8 @@
+# Cloudflare Workers static assets (wrangler.jsonc). Not served itself.
+# Everything else keeps Cloudflare's default
+# `Cache-Control: public, max-age=0, must-revalidate`, which is what
+# index.html, sw.js, push-sw.js and the manifest need.
+
+# Vite's content-hashed bundles never change under the same name.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

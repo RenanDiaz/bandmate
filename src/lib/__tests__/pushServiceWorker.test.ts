@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
  * evaluated here against a fake `self`.
  */
 const SOURCE = readFileSync(fileURLToPath(new URL("../../../public/push-sw.js", import.meta.url)), "utf8");
-const ORIGIN = "https://www.bandmate.space";
+const ORIGIN = "https://bandmate.party";
 
 type Listener = (event: Record<string, unknown>) => void;
 

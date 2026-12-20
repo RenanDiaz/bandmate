@@ -15,6 +15,7 @@ docs/
 ```
 
 ## Setup
+- [setup/cloudflare-deploy.md](setup/cloudflare-deploy.md) — hosting on Cloudflare (Workers static assets) at bandmate.party; the move from Vercel / bandmate.space
 - [setup/google-oauth.md](setup/google-oauth.md) — Google OAuth provider in Supabase
 - [setup/email-sending.md](setup/email-sending.md) — invitation emails (Edge Function + Resend)
 - [setup/push-notifications.md](setup/push-notifications.md) — push notifications: VAPID keys, secrets, Vault, deploy, end-to-end check

@@ -4,9 +4,11 @@
  *
  * `SITE_URL` is the canonical origin. Everything else (Open Graph URLs, the
  * canonical link, the sitemap) derives from it, so switching between apex and
- * `www` is a one-line change here plus the matching redirect in vercel.json.
+ * `www` is a one-line change here plus the matching custom domain in
+ * wrangler.jsonc and the Redirect Rule in Cloudflare
+ * (docs/setup/cloudflare-deploy.md).
  */
-export const SITE_URL = 'https://www.bandmate.space';
+export const SITE_URL = 'https://bandmate.party';
 
 export const SITE_NAME = 'Bandmate';
 

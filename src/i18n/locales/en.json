@@ -1762,7 +1762,7 @@
     },
     "dataSharing": {
       "title": "Information Sharing",
-      "text": "We do not sell, trade, or rent your personal information to third parties. We may share your information only with band members you invite to collaborate, and with service providers who assist in operating our platform (such as Supabase for database and authentication services, and Vercel for hosting and visit statistics)."
+      "text": "We do not sell, trade, or rent your personal information to third parties. We may share your information only with band members you invite to collaborate, and with service providers who assist in operating our platform (such as Supabase for database and authentication services, and Cloudflare for hosting and visit statistics)."
     },
     "security": {
       "title": "Data Security",
@@ -1770,7 +1770,7 @@
     },
     "cookies": {
       "title": "Cookies and Local Storage",
-      "text": "Bandmate uses local storage to remember your preferences (such as selected band and language settings) and to keep you logged in. We do not use tracking cookies. To understand how people find Bandmate we use Vercel Web Analytics, which counts page visits with the referring site, country and device type, without cookies and without identifying you or following you across sites. The address it records is the page path only, never its parameters."
+      "text": "Bandmate uses local storage to remember your preferences (such as selected band and language settings) and to keep you logged in. We do not use tracking cookies. To understand how people find Bandmate we use Cloudflare Web Analytics, which counts page visits with the referring site, country and device type and measures how fast pages load, without cookies and without identifying you or following you across sites. The address it records is the page path only, never its parameters."
     },
     "pushNotifications": {
       "title": "Push notifications",

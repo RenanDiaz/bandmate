@@ -90,7 +90,7 @@ describe("ics builder", () => {
               updated_at: "2026-09-01T10:00:00Z",
             },
             undefined,
-            "https://www.bandmate.space"
+            "https://bandmate.party"
           ),
           rehearsalToIcsEvent({
             id: "r1",
@@ -115,7 +115,7 @@ describe("ics builder", () => {
     expect(ics).toContain("DESCRIPTION:Soundcheck: 18:00");
     expect(ics).toContain("STATUS:CANCELLED");
     expect(ics).toContain("LAST-MODIFIED:20260901T100000Z");
-    expect(ics).toContain("URL:https://www.bandmate.space/shows/s1");
+    expect(ics).toContain("URL:https://bandmate.party/shows/s1");
     expect(ics).toContain("UID:rehearsal-r1@bandmate");
     expect(ics).toContain("SUMMARY:Rehearsal: Full run");
     expect(ics).toContain("DTEND:20261008T220000");
@@ -145,7 +145,7 @@ describe("soundcheck events", () => {
     const event = soundcheckToIcsEvent(
       { ...show, soundcheck_time: "18:00:00", doors_time: "20:00:00" },
       undefined,
-      "https://www.bandmate.space"
+      "https://bandmate.party"
     );
     expect(event).toMatchObject({
       uid: "show-s1-soundcheck@bandmate",
@@ -156,7 +156,7 @@ describe("soundcheck events", () => {
       location: "Club",
       description: "Bring the spare cable",
       status: "CONFIRMED",
-      url: "https://www.bandmate.space/shows/s1",
+      url: "https://bandmate.party/shows/s1",
     });
   });
 

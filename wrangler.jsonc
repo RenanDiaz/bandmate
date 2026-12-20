@@ -1,0 +1,21 @@
+// Cloudflare Workers (static assets only, no Worker script): production at
+// https://bandmate.party. Built and deployed by Workers Builds on every push
+// to main (build command `npm run build`, deploy command `npx wrangler deploy`).
+// Setup and the manual steps around it: docs/setup/cloudflare-deploy.md.
+{
+  "name": "bandmate",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    // `npm run build` output (prerendered landing in index.html + the PWA).
+    "directory": "./dist/",
+    // Any path that isn't a file gets index.html with a 200: the SPA's
+    // router takes it from there (Vercel's rewrite to /index.html).
+    "not_found_handling": "single-page-application"
+  },
+  // The apex is the canonical host (src/lib/siteConfig.ts). www redirects to
+  // it with a Redirect Rule in the bandmate.party zone, not here: a custom
+  // domain only matches its exact hostname.
+  "routes": [{ "pattern": "bandmate.party", "custom_domain": true }],
+  // Previews of non-production branches on workers.dev.
+  "preview_urls": true
+}

@@ -21,7 +21,7 @@ function input(overrides: Partial<SignInHelpInput> = {}): SignInHelpInput {
     senderName: "Renán",
     recipientEmail: "ana@gmail.com",
     methods: ["google"],
-    appUrl: "https://www.bandmate.space",
+    appUrl: "https://bandmate.party",
     ...overrides,
   };
 }
@@ -44,13 +44,13 @@ describe("sign-in help email", () => {
   });
 
   it("names the Google account and links to /login", () => {
-    const email = buildSignInHelpEmail(input({ appUrl: "https://www.bandmate.space/" }));
+    const email = buildSignInHelpEmail(input({ appUrl: "https://bandmate.party/" }));
     expect(email.subject).toBe("Cómo entrar a Bandmate — Los Tigres");
-    expect(email.loginUrl).toBe("https://www.bandmate.space/login");
+    expect(email.loginUrl).toBe("https://bandmate.party/login");
     expect(email.text).toContain("«Continuar con Google»");
     expect(email.text).toContain("ana@gmail.com");
     expect(email.text).toContain("Renán te envió este correo");
-    expect(email.html).toContain('href="https://www.bandmate.space/login"');
+    expect(email.html).toContain('href="https://bandmate.party/login"');
     expect(email.html).toContain('lang="es"');
   });
 

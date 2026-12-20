@@ -12,7 +12,7 @@ The installed app checks for a new version whenever it comes back to the
 foreground, and the user menu has **Check for updates** (the only way to reload
 an installed iOS/iPadOS app without closing it).
 
-Live at **[www.bandmate.space](https://www.bandmate.space)**.
+Live at **[bandmate.party](https://bandmate.party)**.
 
 ## ✨ Features
 
@@ -75,12 +75,12 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
 - **Styling:** Bootstrap 5, Reactstrap, Styled Components
 - **Backend:** Supabase — PostgreSQL + RLS, Auth, Realtime, Storage, Edge Functions
 - **Other:** dnd-kit, i18next, react-pdf, PapaParse
-- **Hosting:** Vercel (+ Web Analytics for visit sources; enable it in the project's Analytics tab)
+- **Hosting:** Cloudflare Workers static assets, built by Workers Builds (+ Cloudflare Web Analytics for visit sources) — [docs/setup/cloudflare-deploy.md](docs/setup/cloudflare-deploy.md)
 
 ## 📦 Getting Started
 
 ### Prerequisites
-- Node.js 20+ and npm
+- Node.js 22 (`.nvmrc`) and npm
 - A Supabase project, plus the [Supabase CLI](https://supabase.com/docs/guides/cli) for migrations and Edge Functions
 
 ### Setup
@@ -103,6 +103,7 @@ Live at **[www.bandmate.space](https://www.bandmate.space)**.
    | `VITE_SUPABASE_ANON_KEY` | ✅ | Supabase anon key |
    | `VITE_AI_FEATURES` | — | `true` shows the AI setlist features; set it once the `groq-chat` function has its key (step 5). Not a secret |
    | `VITE_VAPID_PUBLIC_KEY` | — | Public VAPID key for push notifications, from `npm run vapid-keys` ([docs/setup/push-notifications.md](docs/setup/push-notifications.md)); public by design |
+   | `VITE_CF_WEB_ANALYTICS_TOKEN` | — | Cloudflare Web Analytics site token; production build only ([docs/setup/cloudflare-deploy.md](docs/setup/cloudflare-deploy.md)); public by design |
 
    > ⚠️ `VITE_*` variables are embedded in the client bundle and are public.
    > Don't put production secrets in them: the Spotify and Groq keys are
@@ -207,6 +208,7 @@ Architecture, conventions, routes and the data model are documented in
 - [docs/design/style-guide.md](docs/design/style-guide.md) — design system
 - [docs/guides/landing-seo.md](docs/guides/landing-seo.md) — landing prerender, SEO, robots/sitemap
 - [docs/guides/band-members.md](docs/guides/band-members.md) — roles, member security model, invitations
+- [docs/setup/cloudflare-deploy.md](docs/setup/cloudflare-deploy.md) — hosting on Cloudflare at bandmate.party, and the move from Vercel / bandmate.space
 - [docs/setup/email-sending.md](docs/setup/email-sending.md) — invitation and sign-in help emails
 - [docs/setup/push-notifications.md](docs/setup/push-notifications.md) — push notifications (VAPID keys, Vault, Edge Function, pg_cron)
 - [docs/guides/song-metadata.md](docs/guides/song-metadata.md) — metadata lookup (Spotify, MusicBrainz, AcousticBrainz) and Spotify setup

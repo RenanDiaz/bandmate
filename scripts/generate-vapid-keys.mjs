@@ -27,5 +27,5 @@ const applicationServerKey = Buffer.from(await subtle.exportKey("raw", pair.publ
 console.log("# Edge Function secret (keep private):");
 console.log(`supabase secrets set VAPID_KEYS='${JSON.stringify(vapidKeys)}'`);
 console.log("");
-console.log("# App env (.env / Vercel), public:");
+console.log("# App env (.env / Cloudflare build variables), public:");
 console.log(`VITE_VAPID_PUBLIC_KEY=${applicationServerKey}`);
