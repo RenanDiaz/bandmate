@@ -167,3 +167,7 @@ dev-dist
 *.sln
 *.sw?
 /.claude
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars*

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/:path((?!sw\\.js$).*)",
+      "destination": "https://bandmate.party/:path",
+      "permanent": true
+    }
+  ]
+}

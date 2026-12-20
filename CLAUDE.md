@@ -16,7 +16,7 @@ npm run vapid-keys # Print a new VAPID key pair for push (docs/setup/push-notifi
 ```
 
 `postinstall` runs `patch-package`, which applies `patches/` on every
-install (local, CI, Vercel). Today there is one patch,
+install (local, CI, Cloudflare Workers Builds). Today there is one patch,
 `patches/reactstrap++react-popper+2.3.0.patch`: react-popper 2.3's `Manager`
 dropped the toggle's ref after StrictMode's simulated unmount (React 19
 re-attaches refs), so every reactstrap `Dropdown` menu opened at (0,0) in
@@ -26,10 +26,22 @@ react-popper changes version, patch-package warns (or fails the install when
 the patch no longer applies): redo or drop the patch, and the test tells you
 whether it is still needed.
 
-Local Node: 22 (`.nvmrc`, for `nvm use`; Vercel ignores it). There is no
-`package.json` `"engines"` on purpose: it would override the Vercel project's
-Node.js setting (Settings → Build and Deployment), which decides the
-production runtime. Pin `engines` only to the version that setting shows.
+Node: 22 (`.nvmrc`), for `nvm use` and for the Cloudflare Workers Builds
+image, which reads it. The deployed site is static, so Node only builds it.
+
+**Hosting** ([docs/setup/cloudflare-deploy.md](docs/setup/cloudflare-deploy.md)):
+a Cloudflare Worker with static assets only (`wrangler.jsonc`: `dist/`, SPA
+fallback, custom domain `bandmate.party`), built and deployed by Workers
+Builds on every push to main (`npm run build`, `npx wrangler deploy`); other
+branches get `*.workers.dev` previews. `public/_headers` gives `/assets/*` a
+year of `immutable` cache (everything else keeps Cloudflare's
+`max-age=0, must-revalidate`, which `sw.js` and `index.html` need). `VITE_*`
+values are **build** variables of the Worker. www → apex is a Redirect Rule in
+the zone. The old domain (`bandmate.space`, Vercel) is `legacy-domain/`: a
+redirect to bandmate.party for every path but `/sw.js`, a retirement worker
+that clears the old origin's caches, unregisters and sends open windows to
+the new domain (installed apps run from the precache and would never see the
+redirect). Deployed from that folder with the Vercel CLI; keep it.
 
 `npm run build` runs four steps: `tsc -b`, an SSR build of
 `src/entry-server.tsx` into `dist-ssr/`, the client build, which injects the
@@ -45,7 +57,7 @@ app would not start offline). If it fires, look at `globPatterns`,
 
 ## Project Overview
 
-**Bandmate** is a band management web application that helps musicians manage songs, setlists, shows, rehearsals and collaborate with band members. Built as a PWA for offline support. Deployed on Vercel at `www.bandmate.space`.
+**Bandmate** is a band management web application that helps musicians manage songs, setlists, shows, rehearsals and collaborate with band members. Built as a PWA for offline support. Deployed on Cloudflare (Workers static assets) at `bandmate.party`.
 
 **Tech Stack**:
 - React 19 + TypeScript
@@ -80,6 +92,7 @@ supabase/
 ├── functions/         # Edge Functions (Deno)
 └── migrations/        # Supabase CLI migrations (new migrations go here)
 migrations/            # Legacy SQL, applied manually — historical reference
+legacy-domain/         # bandmate.space on Vercel: redirect to bandmate.party + retirement sw.js
 ```
 
 ### Key Architectural Patterns
@@ -579,14 +592,15 @@ Google's host isn't cached) falls back to the initials. About (`/about`) shows i
 anchored to its last row it opens below the viewport. Tests:
 `src/__tests__/AuthButton.test.tsx`, header: `src/components/__tests__/AppNavbar.test.tsx`.
 
-**Visit statistics** (`src/lib/analytics.ts`): Vercel Web Analytics,
-injected from `main.tsx` in production builds only and not while offline. It
-loads `/_vercel/insights/script.js` with the `window.va` queue instead of the
-`@vercel/analytics` package (its optional Remix peer wants React 18 and npm
-refuses it). `sanitizeAnalyticsEvent` (`beforeSend`) keeps origin + path, never
-the query or hash (`/invite/accept?token=…`). Cookieless, no user id; the
-privacy policy (`privacy.cookies`) says so — update it if this changes. Data
-appears only once Web Analytics is enabled in the Vercel project.
+**Visit statistics** (`src/lib/analytics.ts`): Cloudflare Web Analytics,
+injected from `main.tsx` in production builds only, only with
+`VITE_CF_WEB_ANALYTICS_TOKEN` set and not while offline: Cloudflare's
+`beacon.min.js` with `data-cf-beacon` `{ token, spa: true }` (route changes
+through the History API). Cloudflare doesn't log query strings, so an
+invitation token (`/invite/accept?token=…`) never leaves in a page view.
+Cookieless, no user id; the privacy policy (`privacy.cookies`,
+`privacy.sharing`) says so — update it if this changes. Keep the zone's
+automatic Web Analytics setup off (the beacon would load twice).
 
 **Service worker updates** use `registerType: 'prompt'`. `PwaUpdater`
 (`src/lib/pwaUpdates.ts`, plain TS, unit-tested; one instance via
@@ -1030,7 +1044,8 @@ authenticated app stays a pure SPA.
 - `bandmateSeo()` in `vite.config.ts` — injects the result into `index.html`
   and emits `robots.txt` + `sitemap.xml`.
 - `src/lib/siteConfig.ts` — canonical origin, OG image and the list of
-  indexable routes. Change the host here *and* in `vercel.json` together.
+  indexable routes. Change the host here *and* in `wrangler.jsonc` (plus the
+  www Redirect Rule) together.
 
 Full detail in [docs/guides/landing-seo.md](docs/guides/landing-seo.md).
 
@@ -1162,6 +1177,7 @@ Optional:
 ```
 VITE_AI_FEATURES=true                               # show the AI setlist features (not a secret; the key is the groq-chat function's)
 VITE_VAPID_PUBLIC_KEY=<public key>                  # Web Push application server key from `npm run vapid-keys` (public by design)
+VITE_CF_WEB_ANALYTICS_TOKEN=<site token>            # Cloudflare Web Analytics, production build only (public by design)
 ```
 
 > ⚠️ **Every `VITE_*` variable is inlined into the public client bundle.**

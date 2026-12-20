@@ -31,7 +31,7 @@ if (import.meta.env.DEV) {
   void import("./lib/devOfflineHook").then((m) => m.installOfflineDevHook());
 }
 
-// Vercel Web Analytics (src/lib/analytics.ts): production builds only.
+// Cloudflare Web Analytics (src/lib/analytics.ts): production builds only.
 if (import.meta.env.PROD) installAnalytics();
 
 // The build prerenders the landing into index.html so crawlers and slow

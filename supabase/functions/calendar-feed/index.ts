@@ -53,7 +53,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     );
-    const appUrl = (Deno.env.get("APP_URL") ?? "https://www.bandmate.space")
+    const appUrl = (Deno.env.get("APP_URL") ?? "https://bandmate.party")
       .replace(/\/$/, "");
 
     const { data: subscription, error: subError } = await supabase

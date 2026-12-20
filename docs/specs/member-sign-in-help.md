@@ -37,7 +37,7 @@
    recipient's inbox (and the Resend quota) from repeated taps or several
    owners; 429 `too-soon` carries `retryAfterSeconds` and the UI says how
    many minutes to wait.
-7. **Same sender as invitations** (`Bandmate <invitations@bandmate.space>`,
+7. **Same sender as invitations** (`Bandmate <invitations@bandmate.party>`,
    Resend, `RESEND_API_KEY` + `APP_URL`): no new secret, no new domain.
 8. **Texts live in the function**, both languages, in
    `_shared/signInHelp.ts` (dependency-free, unit-tested), like the push

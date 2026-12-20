@@ -66,7 +66,7 @@ supabase secrets set APP_URL=https://yourdomain.com
 
 Environment variables needed:
 - `RESEND_API_KEY` - Your Resend API key
-- `APP_URL` - Your app URL (e.g., https://bandmate.vercel.app)
+- `APP_URL` - Your app URL, no trailing slash (production: https://bandmate.party)
 - `SUPABASE_URL` - Auto-provided by Supabase
 - `SUPABASE_SERVICE_ROLE_KEY` - Auto-provided by Supabase
 

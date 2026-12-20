@@ -53,7 +53,8 @@ frames after mount.
    prerendered shell is English (a crawler has no language preference to read);
    visitors get their own language the moment the SPA boots.
 3. **Change the canonical host in one place** — `SITE_URL` in `siteConfig.ts` —
-   and update the matching host redirect in `vercel.json` at the same time.
+   and update the custom domain in `wrangler.jsonc` and the www Redirect Rule in
+   Cloudflare at the same time ([cloudflare-deploy.md](../setup/cloudflare-deploy.md)).
 4. **Adding an indexable route?** Add it to `PUBLIC_ROUTES`. That single list
    drives both the sitemap and the `noindex` decision in `SEO.tsx`.
 

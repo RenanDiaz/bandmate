@@ -69,7 +69,7 @@ The browser never sees the credentials: `spotifyService` calls the
 does the Client Credentials exchange, caches the token and answers
 `{ metadata }` for a signed-in user. Without the secrets it answers
 `not-configured` and the lookup falls back to MusicBrainz. Nothing is set in
-Vercel. (Until November 2026 the credentials were `VITE_SPOTIFY_CLIENT_*`
+the hosting build. (Until November 2026 the credentials were `VITE_SPOTIFY_CLIENT_*`
 variables, inlined in the public bundle; rotate the old client secret if it
 was ever deployed.)
 

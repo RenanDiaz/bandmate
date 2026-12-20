@@ -5,7 +5,7 @@ import { PRECACHE_IGNORED_URL_PARAMS } from "../precacheUrlParams";
 
 // Workbox's own helper, as the precache route runs it on every lookup.
 const strip = (url: string) => {
-  const u = removeIgnoredSearchParams(new URL(url, "https://www.bandmate.space"), PRECACHE_IGNORED_URL_PARAMS);
+  const u = removeIgnoredSearchParams(new URL(url, "https://bandmate.party"), PRECACHE_IGNORED_URL_PARAMS);
   return u.pathname + u.search;
 };
 
